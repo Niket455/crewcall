@@ -82,7 +82,7 @@ Phase 1 in progress: DB layer (async SQLAlchemy, Alembic), `users`, and auth don
 pwdlib, 15-min HS256 JWT access tokens, 30-day refresh tokens stored hashed, rotated per use,
 reuse revokes the family). Workspaces, teams, join + approval, roles done. Events, functions
 and tasks done. Comments, activity log, sign-out-everywhere, rename/delete workspace and team
-done. Phase 1 code complete; needs a green CI run (DB tests only run in CI). Next: Phase 2.
+done. Phase 1 complete (CI run #5: 115 passed). Next: Phase 2.
 Code layout: routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
 Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict); one handler maps them to HTTP.
 Decided: team members can be co-planners (role `planner`).

@@ -4,7 +4,38 @@ AI-assisted operations app for event planners. A planner breaks an event (e.g. a
 functions and tasks, assigns them to team members, and tracks deadlines, with reminders, at-risk
 detection and AI-drafted plans.
 
-> Status: Phase 1 (core backend) in progress. See [CLAUDE.md](CLAUDE.md) for the full plan and phases.
+> **Status:** Phase 1 (core backend API) is complete: 115 tests pass in CI against real Postgres.
+> Next up: Phase 2, the time engine (reminders, at-risk detection, notifications).
+> See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
+
+## What works today
+
+A complete REST API (29 routes) for:
+
+- **Accounts:** register, log in, refresh, log out on one device or on all devices.
+- **Workspaces and teams:** an owner runs several teams; people join with a code and a planner
+  approves them. Roles: owner, co-planner, member.
+- **Events → functions → tasks:** plan a multi-day event in its own timezone, split it into
+  functions, and assign tasks with priority, status, due time and estimated duration.
+- **Comments** on tasks and an **activity log** of every change.
+- **Permissions** enforced in one place and covered by a test for each rule.
+
+## Roadmap
+
+| Phase | What | State |
+|---|---|---|
+| 0 | Foundations: repo, Postgres, lint, tests, CI | ✅ Done |
+| 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
+| 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | Next |
+| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | Planned |
+| 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
+| 4 | Real-time updates (WebSockets, polling fallback) | Planned |
+| 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
+| 7 | Ship: deploy, demo data (a 3-day wedding), demo video | Planned |
+| 8 | Mobile app (Expo) with push notifications | Later |
+
+Phases run in the order 0, 1, 2, 3, 5, 4, 6, 7: the AI layer comes before real-time because it
+matters more to the product.
 
 ## Stack
 
@@ -23,10 +54,12 @@ detection and AI-drafted plans.
 backend/          FastAPI app
   app/            application code
     api/          routes (thin) and shared dependencies (deps.py: session, current user)
-    services/     business logic
+    services/     business logic; access.py holds every permission check
     schemas/      Pydantic request/response models
     models/       SQLAlchemy tables
     security.py   password hashing and tokens
+    errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
+    timeutil.py   reads times without an offset in the event's timezone
   migrations/     Alembic migration scripts
   tests/          pytest tests (run against real Postgres)
   alembic.ini            Alembic config (DB URL comes from .env, not this file)
@@ -42,7 +75,8 @@ docker-compose.yml       local Postgres
 
 ## Local setup (Windows / PowerShell)
 
-Prerequisites: Python 3.13, Git, Docker Desktop.
+Prerequisites: Python 3.13, Git, Docker Desktop (running). Optional: GitHub CLI (`gh`) to check
+CI from the terminal.
 
 ```powershell
 # 1. Environment variables
@@ -65,6 +99,18 @@ uvicorn app.main:app --reload
 ```
 
 macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
+
+Day to day:
+
+```powershell
+docker compose up -d      # start Postgres (Docker Desktop must be running)
+docker compose stop       # stop it; data is kept in the `pgdata` volume
+docker compose down -v    # delete the database completely (fresh start)
+gh run list --limit 5     # latest CI runs; `gh run watch` follows the current one
+```
+
+If `docker` is "not recognized", Docker Desktop's `resources\bin` folder is missing from your
+PATH; add it and open a new terminal.
 
 Windows note: always start uvicorn with `--reload` in development. On Windows that makes uvicorn
 use the event loop psycopg's async mode needs; without it, database calls fail.
@@ -118,14 +164,33 @@ optionally, to one of its functions.
 - The assignee must be an approved member of the event's team. Removing someone from the team
   unassigns their tasks there. Deleting a function keeps its tasks on the event.
 
+| Endpoint | What it does |
+|---|---|
+| `POST/GET /teams/{id}/events` | Create (planner) / list a team's events |
+| `GET/PATCH/DELETE /events/{id}` | Read / edit / delete an event (edit and delete: planner) |
+| `POST/GET /events/{id}/functions` | Add (planner) / list functions, in time order |
+| `PATCH/DELETE /functions/{id}` | Edit / delete a function (planner) |
+| `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id` |
+| `GET /tasks/mine` | My tasks across all my teams |
+| `GET/PATCH/DELETE /tasks/{id}` | Read / edit (members: status only) / delete (planner) |
+
+Task status: `todo`, `in_progress`, `blocked`, `done`. Priority: `low`, `medium`, `high`, `urgent`.
+
 ## Comments and activity
 
 - **Comments** (`/tasks/{id}/comments`, `/comments/{id}`): anyone who can see a task can read and
-  add comments. Authors edit their own; authors or planners delete.
+  add comments. Authors edit their own (shown with `edited_at`); authors or planners delete.
 - **Activity log** (`/teams/{id}/activity`, `/events/{id}/activity`, `/tasks/{id}/activity`):
-  append-only history of who did what, newest first, paged with `limit` and `before`. Written in
-  the same transaction as each change. Team history is for planners; members see only the
-  history of their own tasks.
+  append-only history of who did what, newest first, paged with `limit` (max 200) and `before`
+  (a `created_at` from the previous page).
+  - Written in the same database transaction as each change, so the log never disagrees with
+    the data.
+  - Team history is for planners; members see only the history of their own tasks.
+  - History outlives deletes: a deleted task or event keeps its entries.
+  - Actions include `task.created`, `task.status_changed`, `task.assigned`, `task.updated`,
+    `task.deleted`, `comment.added`, `event.*`, `function.*`, `member.join_requested`,
+    `member.approved`, `member.role_changed`, `member.removed`, `member.left`, `team.created`,
+    `team.renamed`, `team.join_code_rotated`.
 
 ## Database migrations
 
@@ -147,3 +212,12 @@ ruff check .          # lint
 ruff format .         # auto-format (CI runs --check)
 pytest                # tests; DB tests skip locally if Postgres is not running (never in CI)
 ```
+
+How the tests work:
+
+- They run against a **real Postgres** (`crewcall_test`), not SQLite or mocks, so constraints,
+  cascades and time zones behave exactly as in production.
+- The test database is migrated once per run; each test runs inside a transaction that is rolled
+  back afterwards, so tests are isolated and fast.
+- Shared fixtures in `tests/conftest.py` build a team with an owner, a planner, a member, a
+  pending user and an outsider, plus a sample wedding plan. Every permission rule has a test.
