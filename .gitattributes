@@ -1,0 +1,4 @@
+# Store LF line endings in the repo so Windows and Linux CI agree.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

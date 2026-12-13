@@ -1,0 +1,5 @@
+# Dev/test tools on top of the runtime deps. CI installs this file.
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.1  # used by FastAPI's TestClient
+ruff==0.17.7
