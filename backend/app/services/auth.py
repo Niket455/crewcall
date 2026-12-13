@@ -123,6 +123,16 @@ async def logout(session: AsyncSession, raw: str) -> None:
         await session.commit()
 
 
+async def logout_all(session: AsyncSession, user: User) -> None:
+    """Revoke every refresh token of the user: all devices must log in again."""
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
+    await session.commit()
+
+
 async def _revoke_family(session: AsyncSession, family_id: uuid.UUID, now: datetime) -> None:
     await session.execute(
         update(RefreshToken)

@@ -77,12 +77,55 @@ use the event loop psycopg's async mode needs; without it, database calls fail.
 | `POST /auth/login` | Returns `access_token` (15 min) + `refresh_token` (30 days) |
 | `POST /auth/refresh` | Trade a refresh token for a new pair; the old one stops working |
 | `POST /auth/logout` | Revoke this device's session |
+| `POST /auth/logout-all` | Sign out on every device (needs the access token) |
 | `GET /auth/me` | Current user; send `Authorization: Bearer <access_token>` |
 
 - Passwords: Argon2id (`pwdlib`). Access tokens: HS256 JWT signed with `JWT_SECRET`.
 - Refresh tokens are random, stored only as SHA-256 hashes, and rotated on every use. Replaying an
   already-used refresh token revokes that whole login session (stolen-token detection).
 - Try it at http://localhost:8000/docs: log in, then click **Authorize** and paste the access token.
+
+## Workspaces and teams
+
+A **workspace** (e.g. a planning company) has **teams**. People join a team with its 8-character
+join code; that creates a pending request a planner approves.
+
+| Action | Owner | Planner | Member | Pending / outsider |
+|---|:-:|:-:|:-:|:-:|
+| See workspace, team, roster | ✅ | ✅ | ✅ | 404 |
+| See join code and pending requests | ✅ | ✅ | – | 404 |
+| Create teams | ✅ | 403 | 403 | 404 |
+| Approve / reject requests, remove members | ✅ | ✅ | 403 | 404 |
+| Rotate join code | ✅ | ✅ | 403 | 404 |
+| Change roles, remove planners | ✅ | 403 | 403 | 404 |
+| Rename / delete workspace or team | ✅ | 403 | 403 | 404 |
+| Leave the team / cancel own request | – | ✅ | ✅ | ✅ (cancel) |
+
+Endpoints: `/workspaces`, `/workspaces/{id}/teams`, `/teams` (my memberships), `/teams/join`,
+`/teams/{id}`, `/teams/{id}/members`, `/teams/{id}/members/{membership_id}[/approve]`,
+`/teams/{id}/join-code`. Full details at `/docs`.
+
+## Events, functions and tasks
+
+An **event** (a wedding) belongs to a team and has an IANA timezone. It has **functions**
+(Mehendi, Sangeet, ...) with a venue and start/end time. A **task** belongs to the event and,
+optionally, to one of its functions.
+
+- **Time zones:** everything is stored in UTC. Send times with an offset (`...Z`, `...+05:30`), or
+  without one to mean the event's local time (`2027-02-14T18:00` = 6 pm at the venue).
+- **Planners** create and edit events, functions and tasks. **Members** can read events and
+  functions, see only the tasks assigned to them (`GET /tasks/mine`), and change only their status.
+- The assignee must be an approved member of the event's team. Removing someone from the team
+  unassigns their tasks there. Deleting a function keeps its tasks on the event.
+
+## Comments and activity
+
+- **Comments** (`/tasks/{id}/comments`, `/comments/{id}`): anyone who can see a task can read and
+  add comments. Authors edit their own; authors or planners delete.
+- **Activity log** (`/teams/{id}/activity`, `/events/{id}/activity`, `/tasks/{id}/activity`):
+  append-only history of who did what, newest first, paged with `limit` and `before`. Written in
+  the same transaction as each change. Team history is for planners; members see only the
+  history of their own tasks.
 
 ## Database migrations
 

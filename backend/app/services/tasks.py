@@ -1,0 +1,186 @@
+"""Tasks. Planners manage all of a team's tasks; members see and update only their own."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import ForbiddenError, InvalidInputError
+from app.models import Event, Function, MemberStatus, Task, TaskStatus, TeamMember, User
+from app.schemas.events import TaskCreate
+from app.services import activity
+from app.services.access import EventAccess, get_event_access, get_task_access
+from app.timeutil import to_utc
+
+NOT_NULLABLE = {"title", "priority", "status"}
+MEMBER_EDITABLE = {"status"}  # a member reports progress; planners own everything else
+
+
+async def _check_function(session: AsyncSession, event: Event, function_id: uuid.UUID) -> None:
+    function = await session.get(Function, function_id)
+    if function is None or function.event_id != event.id:
+        raise InvalidInputError("function_id must be a function of this event")
+
+
+async def _check_assignee(session: AsyncSession, event: Event, user_id: uuid.UUID) -> None:
+    """The rule from the plan: assignee must be an approved member of the event's team."""
+    is_member = await session.scalar(
+        select(TeamMember.id).where(
+            TeamMember.team_id == event.team_id,
+            TeamMember.user_id == user_id,
+            TeamMember.status == MemberStatus.APPROVED,
+        )
+    )
+    if is_member is None:
+        raise InvalidInputError("Assignee must be an approved member of this team")
+
+
+def _apply_status(task: Task, status: TaskStatus) -> None:
+    if status == TaskStatus.DONE and task.status != TaskStatus.DONE:
+        task.completed_at = datetime.now(UTC)
+    elif status != TaskStatus.DONE:
+        task.completed_at = None  # reopened
+    task.status = status
+
+
+async def create_task(
+    session: AsyncSession, user: User, event_id: uuid.UUID, data: TaskCreate
+) -> Task:
+    event = (await get_event_access(session, event_id, user, planner=True)).event
+    if data.function_id is not None:
+        await _check_function(session, event, data.function_id)
+    if data.assignee_id is not None:
+        await _check_assignee(session, event, data.assignee_id)
+
+    values = data.model_dump()
+    if data.due_at is not None:
+        values["due_at"] = to_utc(data.due_at, event.timezone)
+    task = Task(event_id=event_id, **values)
+    session.add(task)
+    await session.flush()
+    activity.record(
+        session,
+        team_id=event.team_id,
+        actor=user,
+        action="task.created",
+        event_id=event_id,
+        task_id=task.id,
+        title=task.title,
+        assignee_id=task.assignee_id,
+    )
+    await session.commit()
+    return task
+
+
+async def list_event_tasks(
+    session: AsyncSession,
+    user: User,
+    event_id: uuid.UUID,
+    *,
+    function_id: uuid.UUID | None = None,
+    status: TaskStatus | None = None,
+    assignee_id: uuid.UUID | None = None,
+) -> list[Task]:
+    access = await get_event_access(session, event_id, user)
+    query = select(Task).where(Task.event_id == event_id)
+    if not access.team.is_planner:
+        query = query.where(Task.assignee_id == user.id)  # members: own tasks only, always
+    if function_id is not None:
+        query = query.where(Task.function_id == function_id)
+    if status is not None:
+        query = query.where(Task.status == status)
+    if assignee_id is not None:
+        query = query.where(Task.assignee_id == assignee_id)
+    query = query.order_by(Task.due_at.asc().nulls_last(), Task.created_at)
+    return list(await session.scalars(query))
+
+
+async def list_my_tasks(session: AsyncSession, user: User) -> list[Task]:
+    """Tasks assigned to the caller, across every team they are still an approved member of."""
+    query = (
+        select(Task)
+        .join(Event, Event.id == Task.event_id)
+        .join(
+            TeamMember,
+            (TeamMember.team_id == Event.team_id)
+            & (TeamMember.user_id == user.id)
+            & (TeamMember.status == MemberStatus.APPROVED),
+        )
+        .where(Task.assignee_id == user.id)
+        .order_by(Task.due_at.asc().nulls_last(), Task.created_at)
+    )
+    return list(await session.scalars(query))
+
+
+async def get_task(session: AsyncSession, user: User, task_id: uuid.UUID) -> Task:
+    return (await get_task_access(session, task_id, user))[0]
+
+
+async def update_task(
+    session: AsyncSession, user: User, task_id: uuid.UUID, changes: dict[str, Any]
+) -> Task:
+    task, access = await get_task_access(session, task_id, user)
+    if not access.team.is_planner and changes.keys() - MEMBER_EDITABLE:
+        raise ForbiddenError("Members can only change the status of their tasks")
+
+    for field in NOT_NULLABLE & changes.keys():
+        if changes[field] is None:
+            raise InvalidInputError(f"{field} can't be empty")
+    if changes.get("function_id") is not None:
+        await _check_function(session, access.event, changes["function_id"])
+    if changes.get("assignee_id") is not None:
+        await _check_assignee(session, access.event, changes["assignee_id"])
+    if changes.get("due_at") is not None:
+        changes["due_at"] = to_utc(changes["due_at"], access.event.timezone)
+
+    _log_task_changes(session, user, task, access, activity.diff(task, changes))
+    if "status" in changes:
+        _apply_status(task, changes.pop("status"))
+    for field, value in changes.items():
+        setattr(task, field, value)
+    await session.commit()
+    return task
+
+
+def _log_task_changes(
+    session: AsyncSession,
+    user: User,
+    task: Task,
+    access: EventAccess,
+    changed: dict[str, dict[str, Any]],
+) -> None:
+    """Status and assignment get their own entries: they are what reminders, the dashboard and
+    the daily briefing care about. Everything else is one "task.updated" entry."""
+    common = {
+        "team_id": access.team_id,
+        "actor": user,
+        "event_id": task.event_id,
+        "task_id": task.id,
+    }
+    if "status" in changed:
+        activity.record(session, action="task.status_changed", **common, **changed.pop("status"))
+    if "assignee_id" in changed:
+        activity.record(session, action="task.assigned", **common, **changed.pop("assignee_id"))
+    if "description" in changed:  # don't copy long text into the log
+        changed["description"] = {"from": "…", "to": "…"}
+    if changed:
+        activity.record(session, action="task.updated", **common, changes=changed)
+
+
+async def delete_task(session: AsyncSession, user: User, task_id: uuid.UUID) -> None:
+    task, access = await get_task_access(session, task_id, user)
+    if not access.team.is_planner:
+        raise ForbiddenError("Only planners can delete tasks")
+    activity.record(
+        session,
+        team_id=access.team_id,
+        actor=user,
+        action="task.deleted",
+        event_id=task.event_id,
+        task_id=task.id,  # no FK on activity_log.task_id, so this survives the delete
+        title=task.title,
+    )
+    await session.delete(task)
+    await session.commit()

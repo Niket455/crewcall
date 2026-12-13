@@ -39,6 +39,14 @@ async def logout(data: RefreshIn, session: SessionDep) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_all(user: CurrentUser, session: SessionDep) -> Response:
+    """Sign out on every device (e.g. after a lost phone): revokes all refresh tokens.
+    Access tokens already issued stay valid for at most 15 minutes."""
+    await auth_service.logout_all(session, user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser):
     return user

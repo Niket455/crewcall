@@ -28,12 +28,31 @@ Name: not decided (shortlist: Sutradhar, Crewcall, Cuebook, Baton).
 | Quality | pytest, ruff, GitHub Actions CI |
 
 ## Data model
-Workspace (owner) -> Team (join_code) -> TeamMember (role, status: pending|approved)
+Workspace (owner) -> Team (join_code) -> TeamMember (role: planner|member, status: pending|approved)
 Workspace -> Event (team_id, timezone) -> Function (start_at, end_at, venue) -> Task (priority, status, assignee_id, due_at, est_duration)
 Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt_version, model, tokens, latency_ms).
 - One owner can run many teams; a user can be in many teams.
-- Joining by code creates a pending request; the owner approves.
+- Joining by code creates a pending request; a planner (or the owner) approves.
+- Roles: workspace owner (everything in all its teams; auto-added to each team it creates as an
+  approved planner, can't be removed or demoted); planner = co-planner of one team (plans events,
+  approves/rejects requests, removes members, rotates join code); member (works on own tasks).
+  Only the owner creates teams, changes roles and removes planners. Anyone may leave or cancel
+  their own request, except the owner.
+- Non-members (incl. pending) get 404 for a team, never 403; 403 is only for members lacking a role.
+  All checks go through `app/services/access.py` (`get_team_access`, `get_visible_workspace`).
 - Assignee must be an approved member of the event's team. Members see only their own tasks.
+- A task always has `event_id`; `function_id` is optional (event-wide tasks allowed). The function
+  must belong to the same event. Deleting a function moves its tasks to event level (SET NULL).
+- Members read their team's events/functions, see only tasks assigned to them, and may change
+  only `status` of those. Planners manage everything. Removing a member unassigns their tasks.
+- Times sent without a UTC offset are read in the event's timezone (`app/timeutil.py`).
+- Comments: whoever can see a task can read/add comments; authors edit their own; authors or
+  planners delete.
+- Activity log (`activity_log`, append-only): every write service calls `activity.record(...)`
+  before its commit, so log and data share one transaction. Actions are dotted names
+  (`task.status_changed`, `member.approved`, ...). Team log: planners only; event log: members
+  see only entries about their own tasks. Deleted tasks/events keep their history.
+- Ordering-sensitive timestamps (comments, activity) use `clock_timestamp()`, not `now()`.
 - "Day" is not a table; it is the date of a function.
 - All timestamps stored in UTC; each event has its own timezone.
 - All primary keys are UUIDs (uuid4, generated in Python, `gen_random_uuid()` as DB fallback).
@@ -61,6 +80,10 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 Phase 0 done (FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI).
 Phase 1 in progress: DB layer (async SQLAlchemy, Alembic), `users`, and auth done (Argon2id via
 pwdlib, 15-min HS256 JWT access tokens, 30-day refresh tokens stored hashed, rotated per use,
-reuse revokes the family). Next: workspaces and teams.
+reuse revokes the family). Workspaces, teams, join + approval, roles done. Events, functions
+and tasks done. Comments, activity log, sign-out-everywhere, rename/delete workspace and team
+done. Phase 1 code complete; needs a green CI run (DB tests only run in CI). Next: Phase 2.
 Code layout: routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
-Open: product name; can a team member also be a co-planner?
+Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict); one handler maps them to HTTP.
+Decided: team members can be co-planners (role `planner`).
+Open: product name.

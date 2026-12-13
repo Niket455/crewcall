@@ -11,7 +11,10 @@ never see each other's rows and no cleanup code is needed. Code under test may s
 import asyncio
 import os
 import sys
-from collections.abc import AsyncIterator
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
@@ -26,6 +29,8 @@ from sqlalchemy.pool import NullPool
 from app.config import get_settings, to_sqlalchemy_url
 from app.db import get_session
 from app.main import app
+from app.models import User
+from app.security import create_access_token
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -75,11 +80,43 @@ def alembic_config(test_db_url: str) -> Config:
     return cfg
 
 
+@dataclass
+class AuthedUser:
+    user: User
+    headers: dict[str, str]  # ready-made "Authorization: Bearer ..." header
+
+    @property
+    def id(self) -> str:
+        return str(self.user.id)
+
+
+@pytest.fixture
+def make_user(db_session: AsyncSession) -> Callable[[str], Awaitable[AuthedUser]]:
+    """Create a user straight in the DB (no slow Argon2) and give back auth headers."""
+
+    async def _make(name: str = "Asha") -> AuthedUser:
+        user = User(
+            email=f"{name.lower()}-{uuid.uuid4().hex[:8]}@example.com",
+            password_hash="not-used-in-these-tests",
+            full_name=name,
+        )
+        db_session.add(user)
+        await db_session.flush()
+        token = create_access_token(user.id)
+        return AuthedUser(user=user, headers={"Authorization": f"Bearer {token}"})
+
+    return _make
+
+
 @pytest.fixture
 async def client(db_session: AsyncSession) -> AsyncIterator[httpx2.AsyncClient]:
     """HTTP client for the app, whose requests use the test's rolled-back db_session."""
 
     async def _session_override() -> AsyncIterator[AsyncSession]:
+        # In production every request gets a fresh session. Here all requests share one, so drop
+        # the cached objects first: each request must read the database, not leftovers from the
+        # previous request (which would hide DB-side effects like ON DELETE SET NULL).
+        db_session.expunge_all()
         yield db_session
 
     app.dependency_overrides[get_session] = _session_override
@@ -104,3 +141,131 @@ async def db_session(test_db_url: str) -> AsyncIterator[AsyncSession]:
             await session.close()
             await outer.rollback()
     await engine.dispose()
+
+
+# --- a ready-made team, shared by the permission tests -----------------------------------------
+
+
+@dataclass
+class World:
+    client: httpx2.AsyncClient
+    owner: AuthedUser
+    planner: AuthedUser
+    member: AuthedUser
+    pending: AuthedUser
+    outsider: AuthedUser
+    workspace_id: str
+    team_id: str
+    join_code: str
+    memberships: dict[str, str]  # "owner"/"planner"/"member"/"pending" -> membership id
+
+    def team_url(self, suffix: str = "") -> str:
+        return f"/teams/{self.team_id}{suffix}"
+
+    def member_url(self, who: str, suffix: str = "") -> str:
+        return self.team_url(f"/members/{self.memberships[who]}{suffix}")
+
+
+async def join_with_code(client: httpx2.AsyncClient, who: AuthedUser, code: str) -> str:
+    response = await client.post("/teams/join", json={"join_code": code}, headers=who.headers)
+    assert response.status_code == 201, response.text
+    return response.json()["membership_id"]
+
+
+@pytest.fixture
+async def world(client: httpx2.AsyncClient, make_user) -> World:
+    owner, planner, member, pending, outsider = [
+        await make_user(n) for n in ("Owner", "Planner", "Member", "Pending", "Outsider")
+    ]
+    ws = await client.post("/workspaces", json={"name": "Rao Weddings"}, headers=owner.headers)
+    assert ws.status_code == 201, ws.text
+    workspace_id = ws.json()["id"]
+
+    team = await client.post(
+        f"/workspaces/{workspace_id}/teams", json={"name": "Decor"}, headers=owner.headers
+    )
+    assert team.status_code == 201, team.text
+    team_id, code = team.json()["id"], team.json()["join_code"]
+
+    memberships = {}
+    for name, user in (("planner", planner), ("member", member), ("pending", pending)):
+        memberships[name] = await join_with_code(client, user, code)
+    for name in ("planner", "member"):
+        response = await client.post(
+            f"/teams/{team_id}/members/{memberships[name]}/approve", headers=owner.headers
+        )
+        assert response.status_code == 200, response.text
+    response = await client.patch(
+        f"/teams/{team_id}/members/{memberships['planner']}",
+        json={"role": "planner"},
+        headers=owner.headers,
+    )
+    assert response.status_code == 200, response.text
+
+    roster = await client.get(f"/teams/{team_id}/members", headers=owner.headers)
+    memberships["owner"] = next(m["id"] for m in roster.json() if m["user_id"] == owner.id)
+
+    return World(
+        client, owner, planner, member, pending, outsider, workspace_id, team_id, code, memberships
+    )
+
+
+# --- a ready-made wedding plan on that team -----------------------------------------------------
+
+WEDDING = {
+    "name": "Rao-Mehta Wedding",
+    "timezone": "Asia/Kolkata",
+    "starts_on": "2027-02-13",
+    "ends_on": "2027-02-15",
+}
+# 18:00-23:00 in Jaipur, typed without an offset, as a planner would.
+SANGEET = {
+    "name": "Sangeet",
+    "venue": "Rambagh Palace lawns",
+    "start_at": "2027-02-14T18:00",
+    "end_at": "2027-02-14T23:00",
+}
+
+
+def utc(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(UTC)
+
+
+@dataclass
+class Plan:
+    event_id: str
+    function_id: str
+    member_task_id: str  # assigned to world.member, under the Sangeet
+    planner_task_id: str  # assigned to world.planner, event-wide
+
+
+@pytest.fixture
+async def plan(world: World) -> Plan:
+    c, planner = world.client, world.planner.headers
+    event = await c.post(world.team_url("/events"), json=WEDDING, headers=planner)
+    assert event.status_code == 201, event.text
+    event_id = event.json()["id"]
+
+    function = await c.post(f"/events/{event_id}/functions", json=SANGEET, headers=planner)
+    assert function.status_code == 201, function.text
+    function_id = function.json()["id"]
+
+    member_task = await c.post(
+        f"/events/{event_id}/tasks",
+        json={
+            "title": "Set up Sangeet stage",
+            "function_id": function_id,
+            "assignee_id": world.member.id,
+            "due_at": "2027-02-14T15:00",
+            "est_minutes": 180,
+        },
+        headers=planner,
+    )
+    assert member_task.status_code == 201, member_task.text
+    planner_task = await c.post(
+        f"/events/{event_id}/tasks",
+        json={"title": "Book hotel block", "assignee_id": world.planner.id, "priority": "high"},
+        headers=planner,
+    )
+    assert planner_task.status_code == 201, planner_task.text
+    return Plan(event_id, function_id, member_task.json()["id"], planner_task.json()["id"])

@@ -2,9 +2,26 @@
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from sqlalchemy import func, text
+from sqlalchemy import Enum, func, text
 from sqlalchemy.orm import Mapped, mapped_column
+
+
+def text_enum(enum: type[StrEnum], name: str) -> Enum:
+    """A Python enum stored as VARCHAR + CHECK (values in lowercase), not a native Postgres ENUM.
+
+    Adding or removing a value later is an ordinary constraint change in a migration, not an
+    ALTER TYPE headache. `name` becomes the CHECK constraint's name: ck_<table>_<name>.
+    """
+    return Enum(
+        enum,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=20,
+        values_callable=lambda e: [m.value for m in e],
+    )
 
 
 class UUIDPrimaryKeyMixin:
