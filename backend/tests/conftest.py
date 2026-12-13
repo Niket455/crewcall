@@ -27,11 +27,13 @@ from app.config import get_settings, to_sqlalchemy_url
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
-def pytest_asyncio_loop_factories(config, item):
-    # psycopg's async mode cannot run on Windows' default Proactor loop. Linux/CI: keep default.
-    if sys.platform == "win32":
+# psycopg's async mode cannot run on Windows' default Proactor loop, so use the Selector loop.
+# Defined only on Windows: once this hook exists it must return a loop on every platform, and
+# Linux/CI should keep pytest-asyncio's default.
+if sys.platform == "win32":
+
+    def pytest_asyncio_loop_factories(config, item):
         return {"selector": asyncio.SelectorEventLoop}
-    return None
 
 
 @pytest.fixture(scope="session")
