@@ -18,6 +18,11 @@ class UUIDPrimaryKeyMixin:
 
 
 class TimestampMixin:
+    # eager_defaults: fetch DB-generated values (updated_at after an UPDATE) via RETURNING in the
+    # same statement. Otherwise the attribute is "expired", and reading it in async code raises
+    # instead of silently reloading.
+    __mapper_args__ = {"eager_defaults": True}
+
     # Set by Postgres (now() is UTC-aware timestamptz), so app-server clocks don't matter.
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

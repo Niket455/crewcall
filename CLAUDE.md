@@ -59,5 +59,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 
 ## Current status
 Phase 0 done (FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI).
-Phase 1 in progress: DB layer (async SQLAlchemy, Alembic) and `users` table done. Next: auth.
+Phase 1 in progress: DB layer (async SQLAlchemy, Alembic), `users`, and auth done (Argon2id via
+pwdlib, 15-min HS256 JWT access tokens, 30-day refresh tokens stored hashed, rotated per use,
+reuse revokes the family). Next: workspaces and teams.
+Code layout: routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
 Open: product name; can a team member also be a co-planner?

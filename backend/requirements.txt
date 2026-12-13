@@ -7,3 +7,8 @@ pydantic-settings==2.16.4
 sqlalchemy[asyncio]==2.1.10
 psycopg[binary]==3.3.10
 alembic==1.20.1
+
+# Auth: Argon2id password hashing, JWT access tokens, email validation for EmailStr
+pwdlib[argon2]==0.4.2
+pyjwt==2.15.1
+email-validator==2.4.0

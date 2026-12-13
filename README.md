@@ -21,7 +21,12 @@ detection and AI-drafted plans.
 
 ```
 backend/          FastAPI app
-  app/            application code (config.py, db.py, models/)
+  app/            application code
+    api/          routes (thin) and shared dependencies (deps.py: session, current user)
+    services/     business logic
+    schemas/      Pydantic request/response models
+    models/       SQLAlchemy tables
+    security.py   password hashing and tokens
   migrations/     Alembic migration scripts
   tests/          pytest tests (run against real Postgres)
   alembic.ini            Alembic config (DB URL comes from .env, not this file)
@@ -63,6 +68,21 @@ macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
 
 Windows note: always start uvicorn with `--reload` in development. On Windows that makes uvicorn
 use the event loop psycopg's async mode needs; without it, database calls fail.
+
+## Auth
+
+| Endpoint | What it does |
+|---|---|
+| `POST /auth/register` | Create an account (`email`, `password` 8–128 chars, `full_name`) |
+| `POST /auth/login` | Returns `access_token` (15 min) + `refresh_token` (30 days) |
+| `POST /auth/refresh` | Trade a refresh token for a new pair; the old one stops working |
+| `POST /auth/logout` | Revoke this device's session |
+| `GET /auth/me` | Current user; send `Authorization: Bearer <access_token>` |
+
+- Passwords: Argon2id (`pwdlib`). Access tokens: HS256 JWT signed with `JWT_SECRET`.
+- Refresh tokens are random, stored only as SHA-256 hashes, and rotated on every use. Replaying an
+  already-used refresh token revokes that whole login session (stolen-token detection).
+- Try it at http://localhost:8000/docs: log in, then click **Authorize** and paste the access token.
 
 ## Database migrations
 

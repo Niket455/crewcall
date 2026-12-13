@@ -14,6 +14,7 @@ import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import httpx2
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -23,6 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import get_settings, to_sqlalchemy_url
+from app.db import get_session
+from app.main import app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -70,6 +73,20 @@ def alembic_config(test_db_url: str) -> Config:
     cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
     cfg.set_main_option("sqlalchemy.url", test_db_url)
     return cfg
+
+
+@pytest.fixture
+async def client(db_session: AsyncSession) -> AsyncIterator[httpx2.AsyncClient]:
+    """HTTP client for the app, whose requests use the test's rolled-back db_session."""
+
+    async def _session_override() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session_override
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture

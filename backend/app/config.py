@@ -2,7 +2,11 @@
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Only good enough for a laptop. Production refuses to start with it (see below).
+DEV_JWT_SECRET = "dev-only-insecure-secret-change-me-0123456789"
 
 
 def to_sqlalchemy_url(url: str) -> str:
@@ -20,9 +24,24 @@ def to_sqlalchemy_url(url: str) -> str:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    app_env: str = "dev"
+    app_env: str = "dev"  # dev | test | prod
     database_url: str = "postgresql://crewcall:crewcall@localhost:5432/crewcall"
     test_database_url: str = "postgresql://crewcall:crewcall@localhost:5432/crewcall_test"
+
+    # Auth
+    jwt_secret: str = DEV_JWT_SECRET
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+
+    @model_validator(mode="after")
+    def _require_real_secret_outside_dev(self) -> "Settings":
+        if not self.jwt_secret.strip():  # "JWT_SECRET=" in .env means "not set", never "empty key"
+            self.jwt_secret = DEV_JWT_SECRET
+        if self.app_env not in ("dev", "test") and (
+            self.jwt_secret == DEV_JWT_SECRET or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("Set JWT_SECRET to a random string of 32+ characters in production.")
+        return self
 
     @property
     def sqlalchemy_url(self) -> str:

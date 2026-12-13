@@ -2,9 +2,11 @@
 
 from fastapi import FastAPI
 
+from app.api import auth
 from app.config import get_settings
 
 app = FastAPI(title="Crewcall API")
+app.include_router(auth.router)
 
 
 @app.get("/health")

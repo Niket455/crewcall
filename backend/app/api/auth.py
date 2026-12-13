@@ -1,0 +1,44 @@
+from fastapi import APIRouter, HTTPException, Response, status
+
+from app.api.deps import CurrentUser, SessionDep
+from app.schemas.auth import LoginIn, RefreshIn, RegisterIn, TokenPair, UserOut
+from app.services import auth as auth_service
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+async def register(data: RegisterIn, session: SessionDep):
+    try:
+        return await auth_service.register_user(session, data)
+    except auth_service.EmailTakenError:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered") from None
+
+
+@router.post("/login", response_model=TokenPair)
+async def login(data: LoginIn, session: SessionDep):
+    try:
+        user = await auth_service.authenticate(session, data.email, data.password)
+    except auth_service.InvalidCredentialsError:
+        # One message for unknown email, wrong password and disabled account.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password") from None
+    return await auth_service.issue_tokens(session, user)
+
+
+@router.post("/refresh", response_model=TokenPair)
+async def refresh(data: RefreshIn, session: SessionDep):
+    try:
+        return await auth_service.rotate_refresh_token(session, data.refresh_token)
+    except auth_service.InvalidRefreshTokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token") from None
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(data: RefreshIn, session: SessionDep) -> Response:
+    await auth_service.logout(session, data.refresh_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/me", response_model=UserOut)
+async def me(user: CurrentUser):
+    return user
