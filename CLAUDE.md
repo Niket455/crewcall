@@ -77,13 +77,47 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 9. Later: RAG over past events, assignee suggestions, task dependencies, ops copilot agent, attachments, WhatsApp.
 
 ## Current status
-Phase 0 done (FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI).
-Phase 1 in progress: DB layer (async SQLAlchemy, Alembic), `users`, and auth done (Argon2id via
-pwdlib, 15-min HS256 JWT access tokens, 30-day refresh tokens stored hashed, rotated per use,
-reuse revokes the family). Workspaces, teams, join + approval, roles done. Events, functions
-and tasks done. Comments, activity log, sign-out-everywhere, rename/delete workspace and team
-done. Phase 1 complete (CI run #5: 115 passed). Next: Phase 2.
-Code layout: routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
-Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict); one handler maps them to HTTP.
-Decided: team members can be co-planners (role `planner`).
-Open: product name.
+- Phase 0 done: FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI.
+- Phase 1 done (115 tests pass locally and in CI):
+  - Auth: Argon2id via pwdlib; 15-min HS256 JWT access tokens; 30-day refresh tokens stored
+    hashed and rotated per use, where reuse revokes the family; logout-all.
+  - Workspaces, teams, join + approval, roles, rename/delete.
+  - Events, functions and tasks; comments; activity log.
+- **Next: Phase 2 (time engine).** Start with a short design proposal for Niket's approval, covering:
+  - the `notifications` table: user, task, kind, dedupe_key unique, read_at;
+  - `POST /internal/scan`, protected by a shared secret from an env var;
+  - reminder windows (24h, 2h, overdue);
+  - at-risk calculation;
+  - notification list / mark-read endpoints;
+  - how pg_cron calls the scan in Supabase (locally, tests call it directly).
+  
+  Note: the task field is `est_minutes` (the "est_duration" in Key rules). `due_at` may be null.
+  Tasks with `status=done` have `completed_at`.
+- Decided: team members can be co-planners (role `planner`). Open: product name.
+
+## Code conventions
+- Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
+- Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict/InvalidInput); one
+  handler in `main.py` maps them to HTTP.
+- Permission checks only via `app/services/access.py`.
+- Every write calls `activity.record(...)` before commit.
+- Models: `UUIDPrimaryKeyMixin` and `TimestampMixin` (from `app/models/base.py`, which also sets
+  `eager_defaults`); enums via `text_enum` (VARCHAR + CHECK, not native ENUM). Export new models
+  in `app/models/__init__.py`.
+- Migrations: one per feature in `backend/migrations/versions/`, named `YYYY_MM_DD_HHMM-<rev>_<slug>.py`.
+  With the local DB running, `alembic revision --autogenerate` works; always review the file,
+  then run `alembic upgrade head` and `alembic check`.
+- Tests: real Postgres. Shared fixtures in `tests/conftest.py`: `client`, `make_user`, `world`
+  (owner/planner/member/pending/outsider on the Decor team) and `plan` (wedding event, Sangeet
+  function, one task for the member, one for the planner). Add one test per permission rule.
+- ruff line length 100. Run from `backend/`: `ruff check .`, `ruff format .`, `pytest`.
+
+## Dev environment (Niket's Windows machine)
+- Python 3.13 venv at `backend\.venv`. Node 24 is installed, for Phase 3.
+- Docker Desktop: start it from the Start menu (it does not start with Windows), then run
+  `docker compose up -d` from the repo root. `.env` exists locally (copied from `.env.example`).
+- `gh` is signed in. Use `gh run list` / `gh run watch` to check CI after a push.
+- Start uvicorn with `--reload` on Windows (psycopg async needs the selector event loop).
+- PowerShell 5.1 mangles double quotes in `git commit -m` here-strings. Write the message to a
+  file and use `git commit -F <file>`.
+- Workflow: commit or push only when Niket asks. Commit messages end with a `Co-Authored-By` line.
