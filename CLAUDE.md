@@ -36,6 +36,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 - Assignee must be an approved member of the event's team. Members see only their own tasks.
 - "Day" is not a table; it is the date of a function.
 - All timestamps stored in UTC; each event has its own timezone.
+- All primary keys are UUIDs (uuid4, generated in Python, `gen_random_uuid()` as DB fallback).
+- Every table gets `created_at`/`updated_at` (timestamptz) via `TimestampMixin`.
 
 ## Key rules
 - At risk = not done AND (time left < est_duration OR due within 2h and not started).
@@ -56,5 +58,6 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 9. Later: RAG over past events, assignee suggestions, task dependencies, ops copilot agent, attachments, WhatsApp.
 
 ## Current status
-Phase 0 done (FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI). Next: Phase 1.
+Phase 0 done (FastAPI skeleton with /health, Postgres 17 in Docker Compose, ruff, pytest, CI).
+Phase 1 in progress: DB layer (async SQLAlchemy, Alembic) and `users` table done. Next: auth.
 Open: product name; can a team member also be a co-planner?

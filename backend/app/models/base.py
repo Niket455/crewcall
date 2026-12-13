@@ -1,0 +1,23 @@
+"""Columns shared by most tables."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class UUIDPrimaryKeyMixin:
+    # default: SQLAlchemy generates the id in Python at flush, and code may also assign one up
+    # front (e.g. linking the rows of an AI draft before saving). server_default: raw SQL inserts
+    # (seeds, pg_cron jobs) get an id too.
+    # uuid4 for now; UUIDv7 (time-ordered, kinder to indexes) once we're on Python 3.14 / PG 18.
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+
+
+class TimestampMixin:
+    # Set by Postgres (now() is UTC-aware timestamptz), so app-server clocks don't matter.
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

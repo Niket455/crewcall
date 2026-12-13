@@ -1,9 +1,10 @@
 """Database plumbing: the declarative Base, the async engine and the per-request session."""
 
 from collections.abc import AsyncIterator
+from datetime import datetime
 from functools import lru_cache
 
-from sqlalchemy import MetaData
+from sqlalchemy import DateTime, MetaData
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -27,6 +28,9 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    # Every `Mapped[datetime]` becomes timestamptz. Naive timestamps are a classic bug source;
+    # with this, "all timestamps in UTC" is enforced by the type, not by remembering.
+    type_annotation_map = {datetime: DateTime(timezone=True)}
 
 
 @lru_cache
