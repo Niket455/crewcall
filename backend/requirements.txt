@@ -2,3 +2,8 @@
 fastapi==0.168.0
 uvicorn[standard]==0.56.0
 pydantic-settings==2.16.4
+
+# Database: async ORM, Postgres driver (sync + async), migrations
+sqlalchemy[asyncio]==2.1.10
+psycopg[binary]==3.3.10
+alembic==1.20.1

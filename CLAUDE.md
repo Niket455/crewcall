@@ -18,7 +18,7 @@ Name: not decided (shortlist: Sutradhar, Crewcall, Cuebook, Baton).
 |---|---|
 | Backend | Python + FastAPI on Render |
 | Database | Supabase Postgres (only Postgres + pg_cron; auth and logic stay in FastAPI) |
-| ORM / migrations | SQLAlchemy 2.0 + Alembic |
+| ORM / migrations | SQLAlchemy 2.1 (async) + psycopg 3 + Alembic (sync env) |
 | Scheduler | pg_cron calls `/internal/scan` every minute (reminders, jobs; keeps Render and Supabase awake) |
 | Job queue | Postgres `jobs` table with `SELECT ... FOR UPDATE SKIP LOCKED` (no Redis yet) |
 | Real-time | WebSockets inside FastAPI, polling fallback |
