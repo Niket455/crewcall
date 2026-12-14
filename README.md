@@ -283,7 +283,7 @@ Run from `web/`:
 ```powershell
 npm run dev          # dev server on :3000
 npm run lint         # ESLint
-npm run typecheck    # tsc
+npm run typecheck    # next typegen (route types), then tsc
 npm test             # Vitest
 npm run build        # production build
 npm run gen:api      # regenerate src/lib/api/schema.d.ts after exporting openapi.json

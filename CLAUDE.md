@@ -111,6 +111,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Next.js 16.5 here: read `web/node_modules/next/dist/docs/` before using an API (Cache
     Components is on; session-dependent UI is client-side and starts in a "loading" state).
   - Web commands (from `web/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+    `typecheck` runs `next typegen` first: globals like `LayoutProps` live in gitignored `.next/`.
   - **UI must be simple enough for non-tech-savvy helpers** (Niket's condition): members land on
     My Tasks with big Start / Done / Stuck buttons; plain words (To do / Doing / Stuck / Done,
     "Today, 3:00 pm", "Late"); colour plus a word, never colour alone; one-tap join links
