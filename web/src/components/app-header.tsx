@@ -1,12 +1,14 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import { BellIcon, LogOutIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { APP_NAME } from "@/lib/brand";
+import { badgeText, bellLabel } from "@/lib/notification-words";
+import { useUnreadCount } from "@/lib/queries/notifications";
 
 export function AppHeader() {
   const auth = useAuth();
@@ -24,12 +26,41 @@ export function AppHeader() {
           {APP_NAME}
         </Link>
         {auth.status === "signed-in" && (
-          <Button variant="ghost" onClick={onLogOut}>
-            <LogOutIcon aria-hidden />
-            Log out
-          </Button>
+          <div className="flex items-center gap-1">
+            <Bell />
+            <Button variant="ghost" onClick={onLogOut}>
+              <LogOutIcon aria-hidden />
+              Log out
+            </Button>
+          </div>
         )}
       </div>
     </header>
+  );
+}
+
+/** "Alerts" with a red count of new ones: a word and a number, never a lone red dot. */
+function Bell() {
+  const unread = useUnreadCount();
+  const here = usePathname() === "/notifications";
+  const count = unread.data ?? 0;
+  return (
+    <Link
+      href="/notifications"
+      aria-label={bellLabel(count)}
+      aria-current={here ? "page" : undefined}
+      className={buttonVariants({ variant: here ? "secondary" : "ghost" })}
+    >
+      <BellIcon aria-hidden />
+      Alerts
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="ml-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-red-600 px-1.5 text-sm font-semibold text-white"
+        >
+          {badgeText(count)}
+        </span>
+      )}
+    </Link>
   );
 }

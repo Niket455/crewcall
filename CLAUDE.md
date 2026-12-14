@@ -96,7 +96,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Notifications visible only while the user can still see the task (approved member AND
     planner or assignee). Endpoints: list, unread-count, `{id}/read`, read-all.
   - Agreed exception: scan inserts and mark-read write no activity_log entry.
-- **Phase 3 (web app): in progress.** Approved design:
+- **Phase 3 (web app): done** (slices 1-7). Approved design:
   - Next.js App Router + TS in `web/`, TanStack Query, Tailwind + shadcn/ui, types generated from
     `web/openapi.json` (openapi-typescript; backend CI checks the file is current).
   - Auth: Next rewrites `/api/*` to FastAPI (same origin, no CORS). Refresh token in an httpOnly
@@ -160,16 +160,26 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     `task-card.tsx`. Planner view clicked through in a browser (desktop + phone).
   - No Prettier config in `web/`: never run `npx prettier` on existing files (it reflows them at
     80 columns). Hand-format to ~100 columns like the surrounding code.
-  - **Next: slice 7.** State (2026-12-14): slices 1-5 are pushed and CI is green on `0af0770`;
-    slice 6 is not pushed yet (push only when Niket asks). Locally: 176 backend tests, 89 web
-    tests, lint, typecheck and build pass. The untracked handbook PDF in the repo root is
-    Niket's; never commit it.
-    - Browser state: the in-app browser is signed in as `mohan.slice5@example.com` (member of
-      "Slice 5 Crew"). Ask Niket before logging anyone out. Test passwords are not in the repo;
-      if unknown, register fresh test users (`POST /auth/register` on the local API) and say so.
-    - Slice 7 after this: notification bell (`/notifications` list, unread-count, read, read-all
-      exist), a dev loop that calls `POST /internal/scan` every minute, and a dev seed script
-      (a realistic multi-day wedding) to replace the hand-made test events.
+  - Slice 7 done (alerts, scan loop, seed): `NotificationOut.event_timezone` added (the web
+    words alerts itself; `message` kept for mobile). Header "Alerts" link with a red unread count
+    (`useUnreadCount`, polls 60 s); `/notifications` page: Late / Due soon / Due within a day,
+    "New" on unread, tap = mark read (optimistic) + open `/events/{id}?view=tasks&task={id}`,
+    "Mark all as read". Words in `src/lib/notification-words.ts`, hooks in
+    `src/lib/queries/notifications.ts`. `backend/scripts/dev_scan_loop.py` calls
+    `POST /internal/scan` every minute (`--once`, `--every`, `--api`); kept outside FastAPI to
+    mirror pg_cron and survive `--reload`. Seed: `app/dev_seed.py` (through the real services) +
+    `backend/scripts/seed_dev.py [--reset]`; workspace "Sharma Weddings", teams "Wedding Crew"
+    (wedding starts yesterday, 4 days, 8 functions, 108 tasks incl. some timed from now so every
+    dashboard state exists) and "Small Events" (dinner in 6 days, 12 tasks); 11 users
+    `<name>@seed.example.com`, password `SEED_PASSWORD` in `.env` (set locally, not in the repo).
+    Refuses prod; `--reset` deletes only seed users and their workspaces.
+  - **Next: Phase 5 (AI layer).** State (2026-12-15): slices 1-6 pushed, CI green on `53407bd`;
+    slice 7 not pushed until Niket asks. Locally: 180 backend tests, 98 web tests, lint,
+    typecheck and build pass. The untracked handbook PDF in the repo root is Niket's; never
+    commit it. Start Phase 5 with a design proposal (LLM wrapper, Gemini free tier, jobs table,
+    prompt versioning, eval suite) for Niket's approval before code.
+    - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper).
+      Ask Niket before logging anyone out.
   - Local test data (dev DB only): owner `asha.web-test@example.com`, planner
     `ravi.web-test@example.com` (passwords not stored in the repo; register fresh test users
     through the UI if unknown), team Decor, Niket's own event "Niket Wedding" (leave it alone),
@@ -178,7 +188,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     "Slice 5 Test Wedding" (passwords not stored in the repo either). Slice 6 added a planner
     view for Mohan without logging out: Mohan owns workspace "Slice 6 Check Co" / team "Slice 6
     Dashboard Check" with planner `ravi.slice6@example.com` and event "Slice 6 Check Wedding"
-    (14-16 Dec 2026, six tasks in every dashboard state). Safe to delete once the seed exists.
+    (14-16 Dec 2026, six tasks in every dashboard state). The seed (slice 7) now exists, so the
+    Slice 4/5/6 test data can be deleted, but only once Niket says so.
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
 - Decided: team members can be co-planners (role `planner`). Open: product name.

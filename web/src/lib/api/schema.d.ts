@@ -1137,6 +1137,8 @@ export interface components {
             event_id: string;
             /** Event Name */
             event_name: string;
+            /** Event Timezone */
+            event_timezone: string;
             /**
              * Id
              * Format: uuid

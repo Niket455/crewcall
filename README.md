@@ -4,10 +4,10 @@ AI-assisted operations app for event planners. A planner breaks an event (e.g. a
 functions and tasks, assigns them to team members, and tracks deadlines, with reminders, at-risk
 detection and AI-drafted plans.
 
-> **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
-> detection and notifications, all tested against real Postgres. Phase 3, the web app, is in
-> progress: sign-in, teams, events with a day-by-day timeline, the task board, My Tasks and the
-> planner dashboard are done; the notification bell follows.
+> **Status:** Phases 0-3 are done: the API (auth, teams, events, tasks, comments, activity log),
+> the time engine (reminders, at-risk detection, notifications) and the web app (sign-in, teams,
+> a day-by-day timeline, the task board, My Tasks, the planner dashboard and the Alerts bell),
+> all tested against real Postgres. Next: Phase 5, the AI layer.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -31,7 +31,7 @@ A complete REST API for:
 | 0 | Foundations: repo, Postgres, lint, tests, CI | ✅ Done |
 | 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
 | 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | ✅ Done |
-| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | In progress |
+| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks, alerts | ✅ Done |
 | 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
 | 4 | Real-time updates (WebSockets, polling fallback) | Planned |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
@@ -120,6 +120,22 @@ npm run dev               # -> http://localhost:3000 (the API must be running on
 
 The web app forwards `/api/*` to `API_URL` (default `http://localhost:8000`). To point it
 elsewhere, put `API_URL=...` in `web/.env.local`.
+
+**Something to click around in.** Set `SEED_PASSWORD` (8+ characters) in `.env`, then from
+`backend/`:
+
+```powershell
+python scripts/seed_dev.py           # "Sharma Weddings": 2 teams, a 4-day wedding, ~120 tasks
+python scripts/seed_dev.py --reset   # throw the seed data away and build it again
+python scripts/dev_scan_loop.py      # in its own terminal: reminders every minute, like pg_cron
+```
+
+The wedding starts yesterday whenever you seed it, so there are always done, late, at-risk, stuck
+and unassigned tasks. Log in as `priya@seed.example.com` (owner, both teams),
+`arjun@seed.example.com` (co-planner), `mohan@seed.example.com` (helper on both teams) or
+`neha@seed.example.com` (still waiting to be let in), all with `SEED_PASSWORD`. Only
+`@seed.example.com` users and their workspaces are ever deleted; the seed refuses to run in
+production.
 
 macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
 
@@ -234,7 +250,8 @@ the notifications that are due:
   before its deadline gets only the 2h reminder.
 - Done and unassigned tasks, and tasks with no deadline, get no reminders.
 - The scan is protected by the `X-Internal-Secret` header (`INTERNAL_SECRET` env var). In
-  production Supabase's pg_cron calls it every minute (`infra/supabase/cron.sql`). Locally:
+  production Supabase's pg_cron calls it every minute (`infra/supabase/cron.sql`). Locally,
+  `python scripts/dev_scan_loop.py` (from `backend/`) does the same every minute, or once:
 
   ```powershell
   curl.exe -X POST http://localhost:8000/internal/scan -H "X-Internal-Secret: dev-only-internal-secret-change-me-0123456789"
@@ -255,7 +272,8 @@ never stored. Filter with `GET /events/{id}/tasks?risk=at_risk` (or `overdue`).
 | `POST /notifications/read-all` | Mark all read |
 
 Each notification carries a ready-made `message` with the time in the event's timezone, e.g.
-"Due within 2 hours: Set up Sangeet stage (Sun 14 Feb, 15:00 IST)". You see a notification only
+"Due within 2 hours: Set up Sangeet stage (Sun 14 Feb, 15:00 IST)", plus `event_timezone` so an
+app can word the time itself (the web app says "Late · Was due Today, 3:00 pm"). You see a notification only
 while you can still see its task: leaving the team, being demoted, or the task being reassigned
 hides it.
 
@@ -275,6 +293,7 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 | `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
 | `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`). Planners also get the dashboard (below) |
 | `/events/[id]` | team | **Plan:** the event day by day, with its functions. **Tasks:** the task board (below) |
+| `/notifications` | everyone | **Alerts**: "Late", "Due soon", "Due within a day", newest first, new ones marked "New". Tapping one marks it read and opens the task. The header's "Alerts 3" link shows the unread count (checked every minute) |
 
 **Planner dashboard** (on `/teams/[id]`, planners only)
 

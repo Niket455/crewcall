@@ -15,6 +15,7 @@ class NotificationOut(BaseModel):
     task_title: str
     event_id: uuid.UUID
     event_name: str
+    event_timezone: str  # so apps can word the time themselves ("Today, 3:00 pm")
     due_at: datetime  # the deadline this was about (UTC), even if the task's due_at moved since
     read_at: datetime | None
     created_at: datetime
@@ -51,6 +52,7 @@ def notification_out(notification: Notification, task: Task, event: Event) -> No
         task_title=task.title,
         event_id=event.id,
         event_name=event.name,
+        event_timezone=event.timezone,
         due_at=notification.due_at,
         read_at=notification.read_at,
         created_at=notification.created_at,

@@ -28,6 +28,7 @@ async def test_message_shows_the_deadline_in_the_event_timezone(
     [n] = (await get(world, world.member)).json()
     assert n["message"] == "Due within 2 hours: Set up Sangeet stage (Sun 14 Feb, 15:00 IST)"
     assert n["task_id"] == plan.member_task_id and n["event_name"] == "Rao-Mehta Wedding"
+    assert n["event_timezone"] == "Asia/Kolkata"
     assert n["read_at"] is None
 
     await run_scan(db_session, DUE + H)

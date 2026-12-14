@@ -1104,6 +1104,10 @@
             "title": "Event Name",
             "type": "string"
           },
+          "event_timezone": {
+            "title": "Event Timezone",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1146,6 +1150,7 @@
           "task_title",
           "event_id",
           "event_name",
+          "event_timezone",
           "due_at",
           "read_at",
           "created_at"

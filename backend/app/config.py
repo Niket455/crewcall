@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # Shared secret for /internal/* (pg_cron sends it in the X-Internal-Secret header).
     internal_secret: str = DEV_INTERNAL_SECRET
 
+    # Password for the dev/demo seed accounts (scripts/seed_dev.py). Never used by the app.
+    seed_password: str = ""
+
     @model_validator(mode="after")
     def _require_real_secrets_outside_dev(self) -> "Settings":
         # "JWT_SECRET=" in .env means "not set", never "empty key".
