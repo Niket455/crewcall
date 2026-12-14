@@ -5,6 +5,7 @@ import {
   countdown,
   dateRangeLabel,
   dayLabel,
+  durationLabel,
   eventDays,
   formatTime,
   functionTimes,
@@ -13,6 +14,7 @@ import {
   localTime,
   timezoneName,
   todayIn,
+  whenLabel,
 } from "./event-time";
 
 const JAIPUR = "Asia/Kolkata"; // UTC+5:30, no daylight saving
@@ -127,4 +129,34 @@ describe("groupByDay", () => {
 it("names timezones in everyday words", () => {
   expect(timezoneName(JAIPUR)).toBe("India Standard Time");
   expect(timezoneName("Not/AZone")).toBe("Not/AZone");
+});
+
+describe("whenLabel", () => {
+  const TZ = "Asia/Kolkata";
+  // 10:00 am on 14 Feb 2027 in Jaipur.
+  const now = new Date("2027-02-14T04:30:00Z");
+
+  it("says today, tomorrow and yesterday in words, at the venue's clock", () => {
+    expect(whenLabel("2027-02-14T09:30:00Z", TZ, now)).toBe("Today, 3:00 pm");
+    expect(whenLabel("2027-02-15T03:30:00Z", TZ, now)).toBe("Tomorrow, 9:00 am");
+    expect(whenLabel("2027-02-13T13:00:00Z", TZ, now)).toBe("Yesterday, 6:30 pm");
+  });
+
+  it("uses the venue's day, not UTC's: 1 am in Jaipur is still the previous day in UTC", () => {
+    expect(whenLabel("2027-02-14T19:30:00Z", TZ, now)).toBe("Tomorrow, 1:00 am");
+  });
+
+  it("names other days", () => {
+    expect(whenLabel("2027-02-20T10:30:00Z", TZ, now)).toMatch(/^Sat,? 20 Feb, 4:00 pm$/);
+  });
+});
+
+describe("durationLabel", () => {
+  it("reads like people talk", () => {
+    expect(durationLabel(45)).toBe("45 min");
+    expect(durationLabel(120)).toBe("2 hr");
+    expect(durationLabel(90)).toBe("1 hr 30 min");
+    expect(durationLabel(1440)).toBe("1 day");
+    expect(durationLabel(2880)).toBe("2 days");
+  });
 });

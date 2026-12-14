@@ -38,7 +38,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast text-base!",
+          // Crewcall: "Undo" must be easy to hit on a phone (sonner's default is ~24px tall).
+          actionButton: "h-10! px-4! text-base! font-semibold!",
         },
       }}
       {...props}

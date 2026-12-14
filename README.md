@@ -6,7 +6,8 @@ detection and AI-drafted plans.
 
 > **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
 > detection and notifications, all tested against real Postgres. Phase 3, the web app, is in
-> progress: sign-up, log-in and sessions work; the screens follow slice by slice.
+> progress: sign-in, teams, events with a day-by-day timeline, and the task board are done; the
+> remaining screens follow slice by slice.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -271,7 +272,21 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 | `/` | everyone | Your teams, requests waiting for approval, "Join a team" with a code, and "Set up a team" for planners |
 | `/join/CODE` | everyone | The link planners share (e.g. on WhatsApp). Signed out: create an account first, then one tap to join |
 | `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
-| `/teams/[id]` | team | Events (next slice) |
+| `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`) |
+| `/events/[id]` | team | **Plan:** the event day by day, with its functions. **Tasks:** the task board (below) |
+
+**Task board** (`/events/[id]?view=tasks`)
+
+- Planners land on Plan, members on Tasks ("My tasks": the API only sends members their own).
+- Desktop: four columns, To do / Doing / Stuck / Done. Phone: one list with big status chips
+  ("Not done · 4"). Filters for part of the event and (planners) person; filtering happens in the
+  browser on one cached list, so it's instant.
+- Each card has one big next-step button (Start / Done / Start again) and shows "Late" or
+  "At risk" as a word plus colour. Status changes show at once and come with an **Undo** toast,
+  not an "Are you sure?" dialog.
+- Tap a card for the task drawer (`?task=<id>`, so Back closes it): status buttons incl. Stuck,
+  details, planner editing (only changed fields are sent, so the history stays clean),
+  comments, and a plain-words history ("Asha gave it to Ravi").
 
 **How sign-in works**
 

@@ -1,0 +1,271 @@
+"use client";
+
+import {
+  CheckIcon,
+  CircleIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { ConfirmButton } from "@/components/confirm-button";
+import type { BoardContext } from "@/components/tasks/task-board";
+import { PriorityBadge, RiskBadge, StatusBadge } from "@/components/tasks/task-badges";
+import { TaskComments } from "@/components/tasks/task-comments";
+import { TaskForm } from "@/components/tasks/task-form";
+import { TaskHistory } from "@/components/tasks/task-history";
+import { useChangeStatus } from "@/components/tasks/use-change-status";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { errorText } from "@/lib/api/unwrap";
+import { durationLabel, whenLabel } from "@/lib/event-time";
+import {
+  type Task,
+  type TaskStatus,
+  useCreateTask,
+  useDeleteTask,
+  useUpdateTask,
+} from "@/lib/queries/tasks";
+import { changedFields, type FunctionFilter } from "@/lib/task-board";
+import { assignableMembers, canChangeStatus, canManageTasks } from "@/lib/task-permissions";
+import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/task-words";
+
+type Props = {
+  ctx: BoardContext;
+  tasks: Task[];
+  /** A task id, "new", or null (closed). */
+  taskId: string | null;
+  defaultFunctionId: FunctionFilter;
+  onCreated: (id: string) => void;
+  onClose: () => void;
+};
+
+/** One task, opened from the board: full screen on phones, a side panel on bigger screens. */
+export function TaskDrawer({ ctx, tasks, taskId, defaultFunctionId, onCreated, onClose }: Props) {
+  const task = taskId && taskId !== "new" ? tasks.find((t) => t.id === taskId) : undefined;
+  const title = taskId === "new" ? "New task" : (task?.title ?? "Task");
+
+  return (
+    <Sheet open={taskId !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+      >
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-popover p-4">
+          <SheetTitle className="pt-2 text-xl leading-snug font-semibold">{title}</SheetTitle>
+          <Button variant="outline" onClick={onClose}>
+            <XIcon aria-hidden />
+            Close
+          </Button>
+        </div>
+        <div className="flex flex-col gap-6 p-4 pb-10 text-base">
+          {taskId === "new" ? (
+            <NewTask
+              ctx={ctx}
+              defaultFunctionId={
+                defaultFunctionId === "all" || defaultFunctionId === "event"
+                  ? null
+                  : defaultFunctionId
+              }
+              onCreated={onCreated}
+              onCancel={onClose}
+            />
+          ) : task ? (
+            <TaskView key={task.id} ctx={ctx} task={task} onDeleted={onClose} />
+          ) : (
+            taskId !== null && (
+              <p className="text-lg">This task was deleted, or it isn&apos;t given to you.</p>
+            )
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function NewTask({
+  ctx,
+  defaultFunctionId,
+  onCreated,
+  onCancel,
+}: {
+  ctx: BoardContext;
+  defaultFunctionId: string | null;
+  onCreated: (id: string) => void;
+  onCancel: () => void;
+}) {
+  const create = useCreateTask(ctx.event.id);
+  return (
+    <TaskForm
+      timeZone={ctx.event.timezone}
+      functions={ctx.functions}
+      people={assignableMembers(ctx.members)}
+      defaultFunctionId={defaultFunctionId}
+      pending={create.isPending}
+      error={create.isError ? errorText(create.error) : null}
+      onSubmit={(values) =>
+        create.mutate(values, {
+          onSuccess: (task) => {
+            toast.success(`“${task.title}” added`);
+            onCreated(task.id); // stay in the drawer, now showing the new task
+          },
+        })
+      }
+      onCancel={onCancel}
+    />
+  );
+}
+
+function TaskView({
+  ctx,
+  task,
+  onDeleted,
+}: {
+  ctx: BoardContext;
+  task: Task;
+  onDeleted: () => void;
+}) {
+  const { event, team, userId } = ctx;
+  const planner = canManageTasks(team);
+  const update = useUpdateTask(event.id);
+  const remove = useDeleteTask(event.id);
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return (
+      <>
+        <TaskForm
+          timeZone={event.timezone}
+          functions={ctx.functions}
+          people={assignableMembers(ctx.members)}
+          task={task}
+          pending={update.isPending}
+          error={update.isError ? errorText(update.error) : null}
+          onSubmit={(values) => {
+            const changes = changedFields(task, values, event.timezone);
+            if (Object.keys(changes).length === 0) return setEditing(false);
+            update.mutate(
+              { id: task.id, ...changes },
+              {
+                onSuccess: () => {
+                  toast.success("Task saved");
+                  setEditing(false);
+                },
+              },
+            );
+          }}
+          onCancel={() => {
+            update.reset();
+            setEditing(false);
+          }}
+        />
+        <ConfirmButton
+          variant="destructive"
+          title={`Delete “${task.title}”?`}
+          description="The task and its comments will be gone for everyone. This can't be undone."
+          confirmLabel="Yes, delete"
+          onConfirm={async () => {
+            await remove.mutateAsync(task.id);
+            toast(`“${task.title}” was deleted`);
+            onDeleted();
+          }}
+        >
+          <Trash2Icon aria-hidden />
+          Delete task
+        </ConfirmButton>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        <StatusBadge status={task.status} />
+        <RiskBadge risk={task.risk} />
+        <PriorityBadge priority={task.priority} />
+      </div>
+
+      {canChangeStatus(team, task, userId) && <StatusPicker eventId={event.id} task={task} />}
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        <Detail label="Part of">{ctx.partName(task)}</Detail>
+        <Detail label="Who">{ctx.personName(task.assignee_id)}</Detail>
+        <Detail label="Due">
+          {task.due_at ? whenLabel(task.due_at, event.timezone) : "No due time"}
+        </Detail>
+        <Detail label="Time needed">
+          {task.est_minutes ? durationLabel(task.est_minutes) : "Not sure"}
+        </Detail>
+        <Detail label="How important">{PRIORITY_LABEL[task.priority]}</Detail>
+      </dl>
+
+      {task.description && (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-lg font-semibold">Notes</h3>
+          <p className="whitespace-pre-wrap">{task.description}</p>
+        </div>
+      )}
+
+      {planner && (
+        <Button variant="outline" size="lg" onClick={() => setEditing(true)}>
+          <PencilIcon aria-hidden />
+          Edit task
+        </Button>
+      )}
+
+      <TaskComments taskId={task.id} team={team} userId={userId} timeZone={event.timezone} />
+      <TaskHistory taskId={task.id} timeZone={event.timezone} nameOf={ctx.nameOf} />
+    </>
+  );
+}
+
+const STATUS_ICON: Record<TaskStatus, typeof CircleIcon> = {
+  todo: CircleIcon,
+  in_progress: PlayIcon,
+  blocked: PauseIcon,
+  done: CheckIcon,
+};
+
+/** Four big buttons, the current one filled in. Stuck lives here, not on the card. */
+export function StatusPicker({ eventId, task }: { eventId: string; task: Task }) {
+  const { change } = useChangeStatus(eventId);
+  return (
+    <div role="group" aria-labelledby={`status-${task.id}`} className="flex flex-col gap-2">
+      <h3 id={`status-${task.id}`} className="text-lg font-semibold">
+        Where is it now?
+      </h3>
+      <div className="grid grid-cols-2 gap-2">
+        {STATUS_ORDER.map((s) => {
+          const Icon = STATUS_ICON[s];
+          const current = task.status === s;
+          return (
+            <Button
+              key={s}
+              size="lg"
+              variant={current ? "default" : "outline"}
+              aria-pressed={current}
+              onClick={() => change(task, s)}
+            >
+              <Icon aria-hidden />
+              {STATUS_LABEL[s]}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}

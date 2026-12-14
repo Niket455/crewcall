@@ -134,6 +134,32 @@ export function functionTimes(
   };
 }
 
+/**
+ * When something happens, the way people say it: "Today, 3:00 pm", "Tomorrow, 9:00 am",
+ * "Yesterday, 6:30 pm", "Sat, 13 Feb, 4:00 pm". At the venue's clock, like every time here.
+ */
+export function whenLabel(instant: string, timeZone: string, now: Date = new Date()): string {
+  const day = localDate(instant, timeZone);
+  const time = formatTime(instant, timeZone);
+  const offset = daysBetween(todayIn(timeZone, now), day);
+  if (offset === 0) return `Today, ${time}`;
+  if (offset === 1) return `Tomorrow, ${time}`;
+  if (offset === -1) return `Yesterday, ${time}`;
+  return `${dayLabel(day)}, ${time}`;
+}
+
+/** "45 min", "2 hr", "1 hr 30 min", "2 days". */
+export function durationLabel(minutes: number): string {
+  if (minutes % (24 * 60) === 0) {
+    const days = minutes / (24 * 60);
+    return `${days} ${days === 1 ? "day" : "days"}`;
+  }
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
+}
+
 /** "India Standard Time": the timezone's everyday name. */
 export function timezoneName(timeZone: string): string {
   try {

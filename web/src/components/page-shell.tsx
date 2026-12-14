@@ -7,15 +7,20 @@ import { RequireAuth } from "@/components/require-auth";
 export function PageShell({
   children,
   signedOutTo,
+  wide = false,
 }: {
   children: React.ReactNode;
   signedOutTo?: "login" | "register";
+  /** Room for a board (the event's task columns). Narrow content inside uses <Narrow>. */
+  wide?: boolean;
 }) {
   return (
     <>
       <AppHeader />
       <RequireAuth signedOutTo={signedOutTo}>
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 p-4 pb-16">
+        <main
+          className={`mx-auto flex w-full ${wide ? "max-w-7xl" : "max-w-3xl"} flex-1 flex-col gap-8 p-4 pb-16`}
+        >
           {children}
         </main>
       </RequireAuth>
@@ -46,6 +51,11 @@ export function Section({
       {children}
     </section>
   );
+}
+
+/** The usual reading width, inside a wide page. */
+export function Narrow({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">{children}</div>;
 }
 
 /** A plain bordered box, used for list rows and small panels. */

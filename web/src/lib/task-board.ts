@@ -1,0 +1,68 @@
+/** Board logic with no React in it: filters, grouping and what a task form changed. */
+import { localDate, localTime } from "@/lib/event-time";
+import type { Task, TaskChanges, TaskInput, TaskStatus } from "@/lib/queries/tasks";
+import { STATUS_ORDER } from "@/lib/task-words";
+
+/** "open" = everything not done: what a helper still has to do. */
+export type StatusFilter = "open" | TaskStatus;
+/** A function's id, "event" (whole-event tasks) or "all". */
+export type FunctionFilter = "all" | "event" | string;
+/** A member's user id, "none" (not given out) or "all". */
+export type PersonFilter = "all" | "none" | string;
+
+export type BoardFilters = { functionId: FunctionFilter; assigneeId: PersonFilter };
+
+export function filterTasks(tasks: Task[], { functionId, assigneeId }: BoardFilters): Task[] {
+  return tasks.filter((t) => {
+    if (functionId === "event" && t.function_id !== null) return false;
+    if (functionId !== "all" && functionId !== "event" && t.function_id !== functionId) return false;
+    if (assigneeId === "none" && t.assignee_id !== null) return false;
+    if (assigneeId !== "all" && assigneeId !== "none" && t.assignee_id !== assigneeId) return false;
+    return true;
+  });
+}
+
+export function matchesStatus(task: Pick<Task, "status">, filter: StatusFilter): boolean {
+  return filter === "open" ? task.status !== "done" : task.status === filter;
+}
+
+/** Tasks per status column, keeping the API's order (soonest due first). */
+export function groupByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
+  const groups = Object.fromEntries(STATUS_ORDER.map((s) => [s, [] as Task[]])) as Record<
+    TaskStatus,
+    Task[]
+  >;
+  for (const task of tasks) groups[task.status].push(task);
+  return groups;
+}
+
+/** The venue-local "YYYY-MM-DDTHH:MM" a form shows for a stored UTC due time. */
+export function localDueValue(dueAt: string | null, timeZone: string): string | null {
+  return dueAt ? `${localDate(dueAt, timeZone)}T${localTime(dueAt, timeZone)}` : null;
+}
+
+/**
+ * Only the fields the planner actually changed, for PATCH. Sending unchanged fields would be
+ * harmless for the data but would put noise like "changed the due time" in the task's history.
+ */
+export function changedFields(task: Task, values: TaskInput, timeZone: string): TaskChanges {
+  const changes: TaskChanges = {};
+  if (values.title !== task.title) changes.title = values.title;
+  if ((values.description ?? null) !== task.description) {
+    changes.description = values.description ?? null;
+  }
+  if ((values.function_id ?? null) !== task.function_id) {
+    changes.function_id = values.function_id ?? null;
+  }
+  if ((values.assignee_id ?? null) !== task.assignee_id) {
+    changes.assignee_id = values.assignee_id ?? null;
+  }
+  if (values.priority && values.priority !== task.priority) changes.priority = values.priority;
+  if ((values.due_at ?? null) !== localDueValue(task.due_at, timeZone)) {
+    changes.due_at = values.due_at ?? null;
+  }
+  if ((values.est_minutes ?? null) !== task.est_minutes) {
+    changes.est_minutes = values.est_minutes ?? null;
+  }
+  return changes;
+}
