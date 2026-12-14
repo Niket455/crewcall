@@ -67,7 +67,9 @@ function TeamFrameInner({
         <h1 className="text-3xl font-semibold">{team.data.name}</h1>
         <nav aria-label="Team sections" className="grid grid-cols-2 gap-2">
           {tabs.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
+            // "Events" also covers its sub-pages, like /teams/[id]/events/new.
+            const active =
+              pathname === href || (label === "Events" && pathname.startsWith(`${href}/events`));
             return (
               <Link
                 key={href}

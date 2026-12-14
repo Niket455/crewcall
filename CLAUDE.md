@@ -105,6 +105,11 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Slices (one commit each): 1 scaffold+auth, 2 teams+manage, 3 events+timeline, 4 board+task
     drawer, 5 My Tasks, 6 dashboard, 7 notification bell + dev scan loop + dev seed.
   - Later: board drag-and-drop and a Playwright smoke test (Phase 6); visual polish pass.
+  - Slice 3 done: planners (incl. owner) create/edit/delete events on the team's Events tab
+    (`/teams/[id]/events/new`; delete needs the name typed) and functions on `/events/[id]`, a
+    day-by-day timeline. Nothing is seeded. Times always show in the EVENT's timezone; calendar
+    dates stay "YYYY-MM-DD" strings (helpers in `src/lib/event-time.ts`); an end time before the
+    start means "ends after midnight". Members see the same pages read-only.
   - Slice 2 done: home (my teams, waiting requests, join by code, "Set up a team" that also
     creates the company/workspace), `/join/[code]` (signed out -> register, one-tap join),
     `/teams/[id]` (Events placeholder) and `/teams/[id]/people` (invite link + WhatsApp share,

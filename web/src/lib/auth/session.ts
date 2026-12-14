@@ -121,6 +121,9 @@ const PLAIN_WORDS: Record<string, string> = {
   "You are already a member of this team": "You're already in this team.",
   "A team with this name already exists in this workspace":
     "You already have a team with this name. Pick another name.",
+  "ends_on must be on or after starts_on": "The last day can't be before the first day.",
+  "end_at must be after start_at": "The end time must be after the start time.",
+  "Unknown timezone; use an IANA name like 'Asia/Kolkata'": "Please pick a timezone from the list.",
 };
 
 export function friendlyMessage(status: number, detail: unknown): string {
@@ -131,7 +134,10 @@ export function friendlyMessage(status: number, detail: unknown): string {
     const field = first.loc?.at(-1);
     if (field === "password") return "Password must be at least 8 characters.";
     if (field === "email") return "Please enter a valid email address.";
-    if (first.msg) return first.msg.replace(/^Value error, /, "");
+    if (first.msg) {
+      const msg = first.msg.replace(/^Value error, /, "");
+      return PLAIN_WORDS[msg] ?? msg;
+    }
   }
   if (status >= 500) return "Something went wrong on our side. Please try again in a minute.";
   return "Something went wrong. Please try again.";

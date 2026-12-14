@@ -44,6 +44,7 @@ export function useTeam(id: string) {
   return useQuery({
     queryKey: keys.team(id),
     queryFn: () => unwrap(api.GET("/teams/{team_id}", { params: { path: { team_id: id } } })),
+    enabled: id !== "", // e.g. the event page, before it knows the event's team
   });
 }
 

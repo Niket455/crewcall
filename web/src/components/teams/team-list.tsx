@@ -18,15 +18,13 @@ export function TeamLink({ team, isOwner }: { team: MyTeam; isOwner: boolean }) 
       className="flex min-h-20 items-center justify-between gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-xl font-semibold">{team.team_name}</span>
-        <span className="truncate text-muted-foreground">{team.workspace_name}</span>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
+        <span className="text-xl font-semibold break-words">{team.team_name}</span>
+        <span className="text-muted-foreground break-words">{team.workspace_name}</span>
         <Badge variant="secondary" className="h-7 px-3 text-sm">
           {roleLabel(team.role, isOwner)}
         </Badge>
-        <ChevronRightIcon className="size-6 text-muted-foreground" aria-hidden />
       </div>
+      <ChevronRightIcon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
