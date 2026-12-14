@@ -144,35 +144,29 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     drawer (shared `TaskSheet`) has status, details, comments, history; planners get "Open in
     the event to edit". `useSetTaskStatus()` patches both the event list and `taskKeys.mine`
     caches (`patchTask`); My Tasks polls every 60 s. Member view clicked through in a browser.
-  - **Next: slice 6 (planner dashboard). Handoff notes:**
-    - State at handover (2026-12-14): slices 1-5 committed on `main`; slices 4 (`e669751`) and 5
-      (`697e101`) are NOT pushed yet (`main` is 2 ahead of `origin`), so CI hasn't run on them.
-      Push only when Niket asks, then check `gh run list`. Locally: 162 backend tests, 79 web
-      tests, lint, typecheck and build all pass. The untracked handbook PDF in the repo root is
-      Niket's; never commit it.
-    - Start with a short design proposal for Niket's approval (no code first). Goal: the
-      planner's "how is my event going, and what needs me now?" view.
-    - Likely shape: per event, counts of Late / At risk / Stuck / not given out, and done vs
-      total; a "Needs attention" list across the planner's events (late and stuck first), each
-      opening the task drawer; progress per function ("Sangeet: 8 of 12 done"). Where it lives is
-      part of the proposal (team Events tab, or planner section of `/`); members never see it.
-    - Open question for the proposal: compute from per-event task lists the web already loads
-      (`GET /events/{id}/tasks`, `?risk=` filter exists, `TaskOut.risk` computed per response)
-      or add a small summary endpoint (e.g. `GET /teams/{id}/dashboard` with counts via SQL,
-      reusing `risk_condition` from `app/risk.py`). Recommendation to bring: the endpoint, since
-      a team may have several events and N task-list requests don't scale; any new endpoint
-      needs permission tests (planners only; members 403, outsiders 404) and the OpenAPI/types
-      regeneration in the same commit.
-    - Also available: `GET /teams/{id}/events`, `GET /teams/{id}/activity` (planners; paginated
-      with `limit`/`before`) for a "recent changes" panel, `activitySentence` in
-      `src/lib/task-words.ts` to word it.
-    - Reuse: `TaskCard`, `TaskSheet`/`TaskDrawer` (needs a `BoardContext`; see `task-board.tsx`),
-      badges in `components/tasks/task-badges.tsx`, `useUrlParam` for `?task=`, `PageShell wide`
-      + `<Narrow>`, `whenLabel`. Keep the words and colour-plus-word rules.
-    - Browser state: the in-app browser is signed in as the member `mohan.slice5@example.com`.
-      To check planner screens use `tara.slice5@example.com` (owner of "Slice 5 Crew"); ask
-      Niket before logging anyone out. Test passwords are not in the repo; if unknown, register
-      fresh test users (UI or `POST /auth/register` on the local API) and say so.
+  - Slice 6 done (planner dashboard): `GET /teams/{id}/dashboard` (planners only; members 403,
+    pending/outsiders 404) in `app/services/dashboard.py`, 4 queries however many events. Covers
+    events not yet finished (ends_on >= today in the event's timezone). Per event: total, done,
+    late, at_risk (excludes late), stuck, not_given_out (a task can be in several), plus done of
+    total per function (all functions, event-wide tasks last as name null). `needs_attention`:
+    max 20 + `needs_attention_total`; each task once under its most urgent reason, order late >
+    stuck > at_risk > not_given_out; unassigned tasks only listed if due within 48 h. Web: the
+    team Events tab (`team-events-screen.tsx`) shows planners "Needs you now"
+    (`components/dashboard/needs-attention.tsx`) and an `EventProgress` block under each
+    current event card; members see the old page and never request it. A row links to
+    `/events/{id}?view=tasks&task={id}` (full planner drawer; Back returns). Polls every 60 s;
+    task/event/function mutations invalidate `dashboardKeys.all`. Helpers in `src/lib/dashboard.ts`.
+    `Section` now labels its `<section>` by its heading (a named region). `Meta` is exported from
+    `task-card.tsx`. Planner view clicked through in a browser (desktop + phone).
+  - No Prettier config in `web/`: never run `npx prettier` on existing files (it reflows them at
+    80 columns). Hand-format to ~100 columns like the surrounding code.
+  - **Next: slice 7.** State (2026-12-14): slices 1-5 are pushed and CI is green on `0af0770`;
+    slice 6 is not pushed yet (push only when Niket asks). Locally: 176 backend tests, 89 web
+    tests, lint, typecheck and build pass. The untracked handbook PDF in the repo root is
+    Niket's; never commit it.
+    - Browser state: the in-app browser is signed in as `mohan.slice5@example.com` (member of
+      "Slice 5 Crew"). Ask Niket before logging anyone out. Test passwords are not in the repo;
+      if unknown, register fresh test users (`POST /auth/register` on the local API) and say so.
     - Slice 7 after this: notification bell (`/notifications` list, unread-count, read, read-all
       exist), a dev loop that calls `POST /internal/scan` every minute, and a dev seed script
       (a realistic multi-day wedding) to replace the hand-made test events.
@@ -181,7 +175,10 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     through the UI if unknown), team Decor, Niket's own event "Niket Wedding" (leave it alone),
     and "Slice 4 Test Event" with one task. Slice 5 added planner `tara.slice5@example.com`
     (owner of team "Slice 5 Crew") and member `mohan.slice5@example.com` with five tasks on
-    "Slice 5 Test Wedding" (passwords not stored in the repo either).
+    "Slice 5 Test Wedding" (passwords not stored in the repo either). Slice 6 added a planner
+    view for Mohan without logging out: Mohan owns workspace "Slice 6 Check Co" / team "Slice 6
+    Dashboard Check" with planner `ravi.slice6@example.com` and event "Slice 6 Check Wedding"
+    (14-16 Dec 2026, six tasks in every dashboard state). Safe to delete once the seed exists.
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
 - Decided: team members can be co-planners (role `planner`). Open: product name.

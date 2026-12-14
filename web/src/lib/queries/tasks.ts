@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
+import { dashboardKeys } from "@/lib/queries/dashboard";
 
 export type Task = Schemas["TaskOut"];
 /** A task in My Tasks: also says which event, team and function it belongs to. */
@@ -96,6 +97,7 @@ function useStoreTask(eventId: string) {
     queryClient.invalidateQueries({ queryKey: taskKeys.activity(task.id) });
     // Who it's given to or which function it's in may have changed: My Tasks refetches.
     queryClient.invalidateQueries({ queryKey: taskKeys.mine });
+    queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
   };
 }
 
@@ -144,6 +146,7 @@ export function useSetTaskStatus() {
       // The API's copy has the fresh risk and completed_at.
       patchTask(queryClient, task.event_id, task.id, () => task);
       queryClient.invalidateQueries({ queryKey: taskKeys.activity(task.id) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -159,6 +162,7 @@ export function useDeleteTask(eventId: string) {
       );
       queryClient.removeQueries({ queryKey: ["tasks", id] });
       queryClient.invalidateQueries({ queryKey: taskKeys.mine });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }

@@ -6,8 +6,8 @@ detection and AI-drafted plans.
 
 > **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
 > detection and notifications, all tested against real Postgres. Phase 3, the web app, is in
-> progress: sign-in, teams, events with a day-by-day timeline, the task board and My Tasks are
-> done; the planner dashboard and notification bell follow.
+> progress: sign-in, teams, events with a day-by-day timeline, the task board, My Tasks and the
+> planner dashboard are done; the notification bell follows.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -196,6 +196,7 @@ optionally, to one of its functions.
 | `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id`, `risk` |
 | `GET /tasks/mine` | My tasks across all my teams, each with its event name and timezone, team, function name and my role there |
 | `GET/PATCH/DELETE /tasks/{id}` | Read / edit (members: status only) / delete (planner) |
+| `GET /teams/{id}/dashboard` | Planners: per unfinished event, counts of late / at risk / stuck / not given out and done of total (also per function), plus the 20 most urgent tasks ("Needs you now") |
 
 Task status: `todo`, `in_progress`, `blocked`, `done`. Priority: `low`, `medium`, `high`, `urgent`.
 
@@ -272,8 +273,18 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 | `/` | everyone | **My tasks** first (below), then your teams, requests waiting for approval, "Join a team" with a code, and "Set up a team" for planners |
 | `/join/CODE` | everyone | The link planners share (e.g. on WhatsApp). Signed out: create an account first, then one tap to join |
 | `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
-| `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`) |
+| `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`). Planners also get the dashboard (below) |
 | `/events/[id]` | team | **Plan:** the event day by day, with its functions. **Tasks:** the task board (below) |
+
+**Planner dashboard** (on `/teams/[id]`, planners only)
+
+- "Needs you now": late first, then stuck, at risk, and tasks nobody has yet that are due within
+  two days. Each row opens the task on its event's board, drawer open, so the planner can
+  reassign it or move its due time; Back returns to the list.
+- Under each upcoming event: "Late 3 · Stuck 1 · Not given out 5" (zeros left out, colour plus a
+  word), "42 of 60 done" with a bar, and "Progress by part" ("Sangeet: 8 of 12 done").
+- One request per team (`GET /teams/{id}/dashboard`, a fixed 4 SQL queries) rather than one
+  task list per event; "late" and "at risk" reuse the same SQL rule as the board's badges.
 
 **Task board** (`/events/[id]?view=tasks`)
 

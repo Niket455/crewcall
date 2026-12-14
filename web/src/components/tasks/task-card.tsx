@@ -88,7 +88,8 @@ export function TaskCard({
   );
 }
 
-function Meta({
+/** One "icon + text" line on a task card (Part of, Who, Due). */
+export function Meta({
   icon: Icon,
   label,
   children,

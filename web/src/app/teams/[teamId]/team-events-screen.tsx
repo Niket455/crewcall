@@ -3,23 +3,29 @@
 import { CalendarDaysIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 
+import { NeedsAttention } from "@/components/dashboard/needs-attention";
 import { EventCard } from "@/components/events/event-card";
 import { FullPageLoading } from "@/components/page-states";
 import { Panel, Section } from "@/components/page-shell";
 import { TeamFrame } from "@/components/teams/team-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { errorText } from "@/lib/api/unwrap";
+import { useAuth } from "@/lib/auth/auth-provider";
 import { countdown, todayIn } from "@/lib/event-time";
 import { type EventItem, useTeamEvents } from "@/lib/queries/events";
-import type { Team } from "@/lib/queries/teams";
+import { type TeamDashboard, useTeamDashboard } from "@/lib/queries/dashboard";
+import { type Team, useMembers } from "@/lib/queries/teams";
 
 export function TeamEventsScreen() {
-  return <TeamFrame>{(team) => <Events team={team} />}</TeamFrame>;
+  return <TeamFrame>{(team) => <TeamEvents team={team} />}</TeamFrame>;
 }
 
-function Events({ team }: { team: Team }) {
+/** The Events tab body. Exported for tests. */
+export function TeamEvents({ team }: { team: Team }) {
   const events = useTeamEvents(team.id);
   const isPlanner = team.my_role === "planner";
+  // Planners only: members would get a 403, and the page stays as it was for them.
+  const dashboard = useTeamDashboard(team.id, isPlanner);
   const newEventLink = (
     <Link href={`/teams/${team.id}/events/new`} className={buttonVariants({ size: "lg" })}>
       <PlusIcon aria-hidden />
@@ -50,15 +56,23 @@ function Events({ team }: { team: Team }) {
     countdown(e.starts_on, e.ends_on, todayIn(e.timezone)) === "Finished";
   const current = events.data.filter((e) => !isFinished(e));
   const past = events.data.filter(isFinished).reverse();
+  const summaries = new Map(dashboard.data?.events.map((s) => [s.event_id, s]));
 
   return (
     <>
       {isPlanner && <div className="flex justify-end">{newEventLink}</div>}
+      {isPlanner && current.length > 0 && (
+        <>
+          {dashboard.isPending && <p className="text-muted-foreground">Checking what needs you…</p>}
+          {dashboard.isError && <p role="alert">{errorText(dashboard.error)}</p>}
+          {dashboard.data && <PlannerNeeds team={team} dashboard={dashboard.data} />}
+        </>
+      )}
       {current.length > 0 && (
         <Section title="Coming up">
           <div className="flex flex-col gap-3">
             {current.map((event) => (
-              <EventCard key={event.id} event={event} />
+              <EventCard key={event.id} event={event} summary={summaries.get(event.id)} />
             ))}
           </div>
         </Section>
@@ -74,4 +88,17 @@ function Events({ team }: { team: Team }) {
       )}
     </>
   );
+}
+
+function PlannerNeeds({ team, dashboard }: { team: Team; dashboard: TeamDashboard }) {
+  const auth = useAuth();
+  const members = useMembers(team.id);
+  const me = auth.status === "signed-in" ? auth.user.id : null;
+  const names = new Map(members.data?.map((m) => [m.user_id, m.full_name]));
+  const personName = (id: string | null) => {
+    if (id === null) return "Not given out";
+    if (id === me) return "You";
+    return names.get(id) ?? "Someone who left";
+  };
+  return <NeedsAttention dashboard={dashboard} personName={personName} />;
 }

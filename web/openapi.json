@@ -89,6 +89,177 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AttentionItem": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "est_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Est Minutes"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "event_timezone": {
+            "title": "Event Timezone",
+            "type": "string"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "function_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AttentionReason"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Risk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"overdue\", \"at_risk\" or null, as of this response. Computed, never stored.",
+            "readOnly": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "function_id",
+          "title",
+          "description",
+          "priority",
+          "status",
+          "assignee_id",
+          "due_at",
+          "est_minutes",
+          "completed_at",
+          "created_at",
+          "updated_at",
+          "reason",
+          "event_name",
+          "event_timezone",
+          "function_name",
+          "risk"
+        ],
+        "title": "AttentionItem",
+        "type": "object"
+      },
+      "AttentionReason": {
+        "description": "Why a task is on the \"Needs you now\" list; the list is sorted in this order.",
+        "enum": [
+          "late",
+          "stuck",
+          "at_risk",
+          "not_given_out"
+        ],
+        "title": "AttentionReason",
+        "type": "string"
+      },
       "CommentIn": {
         "properties": {
           "body": {
@@ -253,6 +424,59 @@
         "title": "EventOut",
         "type": "object"
       },
+      "EventSummary": {
+        "description": "Counts for one event. A task can be in more than one bucket (stuck AND late).",
+        "properties": {
+          "at_risk": {
+            "title": "At Risk",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/FunctionProgress"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "not_given_out": {
+            "title": "Not Given Out",
+            "type": "integer"
+          },
+          "stuck": {
+            "title": "Stuck",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "total",
+          "done",
+          "late",
+          "at_risk",
+          "stuck",
+          "not_given_out",
+          "functions"
+        ],
+        "title": "EventSummary",
+        "type": "object"
+      },
       "EventUpdate": {
         "properties": {
           "ends_on": {
@@ -394,6 +618,50 @@
           "end_at"
         ],
         "title": "FunctionOut",
+        "type": "object"
+      },
+      "FunctionProgress": {
+        "description": "Done vs total for one function; function_id/name are null for event-wide tasks.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "function_id",
+          "name",
+          "total",
+          "done"
+        ],
+        "title": "FunctionProgress",
         "type": "object"
       },
       "FunctionUpdate": {
@@ -1310,6 +1578,36 @@
           "name"
         ],
         "title": "TeamCreate",
+        "type": "object"
+      },
+      "TeamDashboardOut": {
+        "description": "Only events that haven't finished (ends_on >= today in the event's timezone).",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventSummary"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "needs_attention": {
+            "items": {
+              "$ref": "#/components/schemas/AttentionItem"
+            },
+            "title": "Needs Attention",
+            "type": "array"
+          },
+          "needs_attention_total": {
+            "title": "Needs Attention Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events",
+          "needs_attention",
+          "needs_attention_total"
+        ],
+        "title": "TeamDashboardOut",
         "type": "object"
       },
       "TeamOut": {
@@ -3412,6 +3710,55 @@
         "summary": "Team Activity",
         "tags": [
           "activity"
+        ]
+      }
+    },
+    "/teams/{team_id}/dashboard": {
+      "get": {
+        "description": "Planners only: per-event counts (late, at risk, stuck, not given out, done of total),\nprogress per function, and the most urgent tasks across the team's unfinished events.",
+        "operationId": "team_dashboard_teams__team_id__dashboard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDashboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Team Dashboard",
+        "tags": [
+          "dashboard"
         ]
       }
     },

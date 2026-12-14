@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
+import { dashboardKeys } from "@/lib/queries/dashboard";
 
 export type EventItem = Schemas["EventOut"];
 export type EventFunction = Schemas["FunctionOut"];
@@ -48,7 +49,10 @@ export function useCreateEvent(teamId: string) {
   return useMutation({
     mutationFn: (body: EventInput) =>
       unwrap(api.POST("/teams/{team_id}/events", { params: { path: { team_id: teamId } }, body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.teamEvents(teamId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: eventKeys.teamEvents(teamId) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }
 
@@ -62,6 +66,7 @@ export function useUpdateEvent(event: EventItem) {
       // and the team's list.
       queryClient.invalidateQueries({ queryKey: eventKeys.event(event.id) });
       queryClient.invalidateQueries({ queryKey: eventKeys.teamEvents(event.team_id) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -74,6 +79,7 @@ export function useDeleteEvent(event: EventItem) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: eventKeys.event(event.id) });
       queryClient.invalidateQueries({ queryKey: eventKeys.teamEvents(event.team_id) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -88,7 +94,10 @@ export function useCreateFunction(eventId: string) {
           body,
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }
 
@@ -99,7 +108,10 @@ export function useUpdateFunction(eventId: string) {
       unwrap(
         api.PATCH("/functions/{function_id}", { params: { path: { function_id: id } }, body }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }
 
@@ -108,6 +120,9 @@ export function useDeleteFunction(eventId: string) {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/functions/{function_id}", { params: { path: { function_id: id } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: eventKeys.functions(eventId) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }

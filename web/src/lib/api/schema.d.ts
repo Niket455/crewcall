@@ -508,6 +508,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teams/{team_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Dashboard
+         * @description Planners only: per-event counts (late, at risk, stuck, not given out, done of total),
+         *     progress per function, and the most urgent tasks across the team's unfinished events.
+         */
+        get: operations["team_dashboard_teams__team_id__dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/teams/{team_id}/events": {
         parameters: {
             query?: never;
@@ -704,6 +725,60 @@ export interface components {
              */
             team_id: string;
         };
+        /** AttentionItem */
+        AttentionItem: {
+            /** Assignee Id */
+            assignee_id: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Est Minutes */
+            est_minutes: number | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Event Timezone */
+            event_timezone: string;
+            /** Function Id */
+            function_id: string | null;
+            /** Function Name */
+            function_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            priority: components["schemas"]["TaskPriority"];
+            reason: components["schemas"]["AttentionReason"];
+            /** @description "overdue", "at_risk" or null, as of this response. Computed, never stored. */
+            readonly risk: components["schemas"]["Risk"] | null;
+            status: components["schemas"]["TaskStatus"];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AttentionReason
+         * @description Why a task is on the "Needs you now" list; the list is sorted in this order.
+         * @enum {string}
+         */
+        AttentionReason: "late" | "stuck" | "at_risk" | "not_given_out";
         /** CommentIn */
         CommentIn: {
             /** Body */
@@ -784,6 +859,31 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /**
+         * EventSummary
+         * @description Counts for one event. A task can be in more than one bucket (stuck AND late).
+         */
+        EventSummary: {
+            /** At Risk */
+            at_risk: number;
+            /** Done */
+            done: number;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Functions */
+            functions: components["schemas"]["FunctionProgress"][];
+            /** Late */
+            late: number;
+            /** Not Given Out */
+            not_given_out: number;
+            /** Stuck */
+            stuck: number;
+            /** Total */
+            total: number;
+        };
         /** EventUpdate */
         EventUpdate: {
             /** Ends On */
@@ -841,6 +941,20 @@ export interface components {
             start_at: string;
             /** Venue */
             venue: string | null;
+        };
+        /**
+         * FunctionProgress
+         * @description Done vs total for one function; function_id/name are null for event-wide tasks.
+         */
+        FunctionProgress: {
+            /** Done */
+            done: number;
+            /** Function Id */
+            function_id: string | null;
+            /** Name */
+            name: string | null;
+            /** Total */
+            total: number;
         };
         /** FunctionUpdate */
         FunctionUpdate: {
@@ -1169,6 +1283,18 @@ export interface components {
         TeamCreate: {
             /** Name */
             name: string;
+        };
+        /**
+         * TeamDashboardOut
+         * @description Only events that haven't finished (ends_on >= today in the event's timezone).
+         */
+        TeamDashboardOut: {
+            /** Events */
+            events: components["schemas"]["EventSummary"][];
+            /** Needs Attention */
+            needs_attention: components["schemas"]["AttentionItem"][];
+            /** Needs Attention Total */
+            needs_attention_total: number;
         };
         /** TeamOut */
         TeamOut: {
@@ -2404,6 +2530,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_dashboard_teams__team_id__dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDashboardOut"];
                 };
             };
             /** @description Validation Error */

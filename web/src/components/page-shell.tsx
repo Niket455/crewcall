@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { AppHeader } from "@/components/app-header";
 import { RequireAuth } from "@/components/require-auth";
 
@@ -39,11 +41,15 @@ export function Section({
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  // Named by its heading, so screen readers can jump between sections.
+  const headingId = useId();
   return (
-    <section className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold">{title}</h2>
+          <h2 id={headingId} className="text-xl font-semibold">
+            {title}
+          </h2>
           {description && <p className="text-muted-foreground">{description}</p>}
         </div>
         {action}
