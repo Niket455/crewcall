@@ -1,3 +1,4 @@
 # web/
 
-Next.js + TypeScript frontend. Scaffolded in Phase 3 (`npx create-next-app`), once the API it talks to exists.
+Next.js + TypeScript front end. Setup, commands and design notes are in the root
+[README](../README.md#web-app).

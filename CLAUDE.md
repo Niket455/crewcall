@@ -96,7 +96,25 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Notifications visible only while the user can still see the task (approved member AND
     planner or assignee). Endpoints: list, unread-count, `{id}/read`, read-all.
   - Agreed exception: scan inserts and mark-read write no activity_log entry.
-- **Next: Phase 3 (web app).** Start with a short design proposal for Niket's approval.
+- **Phase 3 (web app): in progress.** Approved design:
+  - Next.js App Router + TS in `web/`, TanStack Query, Tailwind + shadcn/ui, types generated from
+    `web/openapi.json` (openapi-typescript; backend CI checks the file is current).
+  - Auth: Next rewrites `/api/*` to FastAPI (same origin, no CORS). Refresh token in an httpOnly
+    SameSite=Strict cookie set by Next route handlers `/session/{login,refresh,logout}`; access
+    token in memory only. Backend auth unchanged (mobile uses JSON tokens).
+  - Slices (one commit each): 1 scaffold+auth, 2 teams+manage, 3 events+timeline, 4 board+task
+    drawer, 5 My Tasks, 6 dashboard, 7 notification bell + dev scan loop + dev seed.
+  - Later: board drag-and-drop and a Playwright smoke test (Phase 6); visual polish pass.
+  - Slice 1 done: scaffold, session handlers, typed client (openapi-fetch), AuthProvider,
+    login/register, web CI job. After any API change: `python scripts/export_openapi.py`
+    (backend/) then `npm run gen:api` (web/); commit both files.
+  - Next.js 16.5 here: read `web/node_modules/next/dist/docs/` before using an API (Cache
+    Components is on; session-dependent UI is client-side and starts in a "loading" state).
+  - Web commands (from `web/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+  - **UI must be simple enough for non-tech-savvy helpers** (Niket's condition): members land on
+    My Tasks with big Start / Done / Stuck buttons; plain words (To do / Doing / Stuck / Done,
+    "Today, 3:00 pm", "Late"); colour plus a word, never colour alone; one-tap join links
+    `/join/CODE`; phone first, large tap targets, labelled icons, undo for status changes.
 - Decided: team members can be co-planners (role `planner`). Open: product name.
 
 ## Code conventions
@@ -118,7 +136,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 - ruff line length 100. Run from `backend/`: `ruff check .`, `ruff format .`, `pytest`.
 
 ## Dev environment (Niket's Windows machine)
-- Python 3.13 venv at `backend\.venv`. Node 24 is installed, for Phase 3.
+- Python 3.13 venv at `backend\.venv`. Node 24 for `web/` (`npm run dev` on :3000, API on :8000).
 - Docker Desktop: start it from the Start menu (it does not start with Windows), then run
   `docker compose up -d` from the repo root. `.env` exists locally (copied from `.env.example`).
 - `gh` is signed in. Use `gh run list` / `gh run watch` to check CI after a push.

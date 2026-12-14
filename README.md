@@ -5,7 +5,8 @@ functions and tasks, assigns them to team members, and tracks deadlines, with re
 detection and AI-drafted plans.
 
 > **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
-> detection and notifications, all tested against real Postgres. Next up: Phase 3, the web app.
+> detection and notifications, all tested against real Postgres. Phase 3, the web app, is in
+> progress: sign-up, log-in and sessions work; the screens follow slice by slice.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -29,7 +30,7 @@ A complete REST API for:
 | 0 | Foundations: repo, Postgres, lint, tests, CI | ✅ Done |
 | 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
 | 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | ✅ Done |
-| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | Next |
+| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | In progress |
 | 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
 | 4 | Real-time updates (WebSockets, polling fallback) | Planned |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
@@ -46,7 +47,7 @@ matters more to the product.
 | Backend    | Python 3.13 + FastAPI (Render)           |
 | Database   | Postgres 17 (Supabase in prod, Docker locally) |
 | ORM        | SQLAlchemy 2.1 async + psycopg 3, Alembic migrations |
-| Web        | Next.js + TypeScript (Vercel), Phase 3   |
+| Web        | Next.js 16 + TypeScript (Vercel), TanStack Query, Tailwind + shadcn/ui |
 | AI         | Gemini behind our own LLM wrapper        |
 | Quality    | pytest, ruff, GitHub Actions             |
 
@@ -69,7 +70,12 @@ backend/          FastAPI app
   requirements.txt       runtime deps
   requirements-dev.txt   runtime + test/lint tools
   pyproject.toml         ruff + pytest config
-web/              Next.js app (Phase 3)
+  scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current)
+web/              Next.js app
+  src/app/        pages, plus /session/* route handlers (login, refresh, logout)
+  src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
+  src/lib/auth/   session (access token in memory) and the AuthProvider
+  src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
 docker/           Postgres init scripts (creates crewcall_test)
 infra/supabase/   cron.sql: pg_cron job that calls /internal/scan in production
 docker-compose.yml       local Postgres
@@ -101,6 +107,17 @@ alembic upgrade head
 # 5. Run the API -> http://localhost:8000/health and http://localhost:8000/docs
 uvicorn app.main:app --reload
 ```
+
+Then the web app, in a second terminal (needs Node 24):
+
+```powershell
+cd web
+npm install
+npm run dev               # -> http://localhost:3000 (the API must be running on :8000)
+```
+
+The web app forwards `/api/*` to `API_URL` (default `http://localhost:8000`). To point it
+elsewhere, put `API_URL=...` in `web/.env.local`.
 
 macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
 
@@ -238,6 +255,39 @@ Each notification carries a ready-made `message` with the time in the event's ti
 "Due within 2 hours: Set up Sangeet stage (Sun 14 Feb, 15:00 IST)". You see a notification only
 while you can still see its task: leaving the team, being demoted, or the task being reassigned
 hides it.
+
+## Web app
+
+**Simple by design.** Many users are event helpers, not tech people, often on a phone at the
+venue. So: big buttons and text (44px+ tap targets), plain words ("To do / Doing / Stuck /
+Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight on their tasks.
+
+**How sign-in works**
+
+- The browser only talks to the web app's own origin. Next.js forwards `/api/*` to FastAPI, so
+  there is no CORS and no third-party cookie (the app and API live on different domains in
+  production, and browsers block cross-site cookies more and more).
+- The **refresh token** (30 days) is kept in an `httpOnly`, `SameSite=Strict` cookie that only
+  the `/session/*` route handlers see. Page JavaScript can't read it, so an XSS bug can't steal it.
+- The **access token** (15 min) lives only in memory. On page load, and on any 401, the app calls
+  `/session/refresh` once and retries. Refreshes are serialised across tabs (Web Locks API):
+  refresh tokens rotate, and two tabs refreshing with the same token at once would look like theft.
+- The backend's JSON token API is unchanged, so the mobile app (Phase 8) uses it directly.
+
+**API types.** `web/openapi.json` is exported from FastAPI (`python scripts/export_openapi.py` in
+`backend/`) and turned into TypeScript with `npm run gen:api`. Both files are committed; CI fails
+if either is stale, so an API change can't silently break the front end.
+
+Run from `web/`:
+
+```powershell
+npm run dev          # dev server on :3000
+npm run lint         # ESLint
+npm run typecheck    # tsc
+npm test             # Vitest
+npm run build        # production build
+npm run gen:api      # regenerate src/lib/api/schema.d.ts after exporting openapi.json
+```
 
 ## Database migrations
 

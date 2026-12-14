@@ -1,0 +1,26 @@
+import type { NextConfig } from "next";
+
+// Where FastAPI runs. Server-side only (no NEXT_PUBLIC_ prefix): the browser never talks to it
+// directly, it calls /api/* on this site and Next forwards the request.
+const API_URL = process.env.API_URL ?? "http://localhost:8000";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  // Same-origin proxy: /api/teams -> {API_URL}/teams. The app and the API look like one site to
+  // the browser, so there is no CORS and our session cookie is first-party (cross-site cookies
+  // between *.vercel.app and *.onrender.com are increasingly blocked by browsers).
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${API_URL}/:path*` }];
+  },
+};
+
+export default nextConfig;
