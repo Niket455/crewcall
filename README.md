@@ -6,8 +6,8 @@ detection and AI-drafted plans.
 
 > **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
 > detection and notifications, all tested against real Postgres. Phase 3, the web app, is in
-> progress: sign-in, teams, events with a day-by-day timeline, and the task board are done; the
-> remaining screens follow slice by slice.
+> progress: sign-in, teams, events with a day-by-day timeline, the task board and My Tasks are
+> done; the planner dashboard and notification bell follow.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -194,7 +194,7 @@ optionally, to one of its functions.
 | `POST/GET /events/{id}/functions` | Add (planner) / list functions, in time order |
 | `PATCH/DELETE /functions/{id}` | Edit / delete a function (planner) |
 | `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id`, `risk` |
-| `GET /tasks/mine` | My tasks across all my teams |
+| `GET /tasks/mine` | My tasks across all my teams, each with its event name and timezone, team, function name and my role there |
 | `GET/PATCH/DELETE /tasks/{id}` | Read / edit (members: status only) / delete (planner) |
 
 Task status: `todo`, `in_progress`, `blocked`, `done`. Priority: `low`, `medium`, `high`, `urgent`.
@@ -269,7 +269,7 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 | Screen | Who | What |
 |---|---|---|
 | `/login`, `/register` | everyone | Big fields, "Show" for passwords, errors in plain words |
-| `/` | everyone | Your teams, requests waiting for approval, "Join a team" with a code, and "Set up a team" for planners |
+| `/` | everyone | **My tasks** first (below), then your teams, requests waiting for approval, "Join a team" with a code, and "Set up a team" for planners |
 | `/join/CODE` | everyone | The link planners share (e.g. on WhatsApp). Signed out: create an account first, then one tap to join |
 | `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
 | `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`) |
@@ -287,6 +287,16 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 - Tap a card for the task drawer (`?task=<id>`, so Back closes it): status buttons incl. Stuck,
   details, planner editing (only changed fields are sent, so the history stays clean),
   comments, and a plain-words history ("Asha gave it to Ravi").
+
+**My tasks** (top of `/`)
+
+- Everything given to me across teams and events, grouped **Late / Today / Coming up / No due
+  time**, with **Done** folded away. "Today" is the event's day, in the event's timezone.
+- Same cards as the board (event name added, "Who" left out), same Undo, and a drawer with
+  status, details, comments and history. Planners get a link to edit the task in its event.
+- `/tasks/mine` returns the event, team and function names with each task, so this screen is one
+  request. A status change updates My Tasks and the event board together; the list also
+  re-checks every minute until live updates arrive (Phase 4).
 
 **How sign-in works**
 

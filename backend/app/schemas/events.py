@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models import TaskPriority, TaskStatus
+from app.models import TaskPriority, TaskStatus, TeamRole
 from app.risk import Risk, task_risk
 from app.schemas.common import Name
 
@@ -158,3 +158,15 @@ class TaskOut(BaseModel):
             est_minutes=self.est_minutes,
             now=datetime.now(UTC),
         )
+
+
+class MyTaskOut(TaskOut):
+    """A task in "My Tasks", which spans events and teams. It carries what the list shows
+    ("Sangeet · Rao-Mehta Wedding · Today, 3:00 pm"), so the app needs no request per event."""
+
+    event_name: str
+    event_timezone: str
+    team_id: uuid.UUID
+    team_name: str
+    function_name: str | None
+    my_role: TeamRole  # the caller's role in that team: planners may also edit the task

@@ -10,14 +10,18 @@ import { statusChangedText } from "@/lib/task-words";
  * Change a task's status with an "Undo" toast instead of an "Are you sure?" dialog: a wrong tap
  * is fixed in one more tap, and right taps (most of them) cost nothing.
  */
-export function useChangeStatus(eventId: string) {
-  const mutation = useSetTaskStatus(eventId);
+export function useChangeStatus() {
+  const mutation = useSetTaskStatus();
 
-  function change(task: Pick<Task, "id" | "title" | "status">, to: TaskStatus, canUndo = true) {
+  function change(
+    task: Pick<Task, "id" | "event_id" | "title" | "status">,
+    to: TaskStatus,
+    canUndo = true,
+  ) {
     const from = task.status;
     if (from === to) return;
     mutation.mutate(
-      { id: task.id, status: to },
+      { id: task.id, eventId: task.event_id, status: to },
       {
         onSuccess: () => {
           toast.success(statusChangedText(task.title, to), {

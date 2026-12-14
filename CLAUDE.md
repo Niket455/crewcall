@@ -136,17 +136,21 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     (pushState, so Back closes it; `src/lib/use-url-param.ts`): status buttons, details, planner
     edit/delete, comments, history (lazy). Edits PATCH only changed fields (`changedFields` in
     `src/lib/task-board.ts`). Words in `src/lib/task-words.ts`, rules in `task-permissions.ts`.
-    `PageShell wide` + `<Narrow>` give the board room. Member view not yet clicked through in a
-    browser (unit-tested; API enforces).
-  - **Next: slice 5 (My Tasks).** Start with a short design proposal. Likely: members land on
-    a cross-team "My Tasks" home (`GET /tasks/mine`, key `taskKeys.mine`, already invalidated by
-    task writes) grouped Late / Today / Later, reusing `TaskCard`, `useChangeStatus` and the
-    drawer. Note `useSetTaskStatus` updates the per-event list cache; My Tasks needs the same
-    optimistic update on `taskKeys.mine`.
+    `PageShell wide` + `<Narrow>` give the board room.
+  - Slice 5 done: "My tasks" is the first section of `/` (`components/tasks/my-tasks.tsx`),
+    grouped Late / Today / Coming up / No due time / Done (folded), in each event's timezone
+    (`src/lib/my-tasks.ts`). `GET /tasks/mine` now returns `MyTaskOut` (TaskOut + event_name,
+    event_timezone, team_id, team_name, function_name, my_role) from one joined query. Its
+    drawer (shared `TaskSheet`) has status, details, comments, history; planners get "Open in
+    the event to edit". `useSetTaskStatus()` patches both the event list and `taskKeys.mine`
+    caches (`patchTask`); My Tasks polls every 60 s. Member view clicked through in a browser.
+  - **Next: slice 6 (planner dashboard).** Start with a short design proposal.
   - Local test data (dev DB only): owner `asha.web-test@example.com`, planner
     `ravi.web-test@example.com` (passwords not stored in the repo; register fresh test users
     through the UI if unknown), team Decor, Niket's own event "Niket Wedding" (leave it alone),
-    and "Slice 4 Test Event" with one task. No member-role test user yet.
+    and "Slice 4 Test Event" with one task. Slice 5 added planner `tara.slice5@example.com`
+    (owner of team "Slice 5 Crew") and member `mohan.slice5@example.com` with five tasks on
+    "Slice 5 Test Wedding" (passwords not stored in the repo either).
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
 - Decided: team members can be co-planners (role `planner`). Open: product name.

@@ -9,6 +9,8 @@ import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
 
 export type Task = Schemas["TaskOut"];
+/** A task in My Tasks: also says which event, team and function it belongs to. */
+export type MyTask = Schemas["MyTaskOut"];
 export type TaskInput = Schemas["TaskCreate"];
 export type TaskChanges = Schemas["TaskUpdate"];
 export type TaskStatus = Schemas["TaskStatus"];
@@ -34,6 +36,16 @@ export function useEventTasks(eventId: string) {
   });
 }
 
+/** Everything given to me, across teams. Polls every minute until real-time (Phase 4) lands. */
+export function useMyTasks(enabled = true) {
+  return useQuery({
+    queryKey: taskKeys.mine,
+    queryFn: () => unwrap(api.GET("/tasks/mine")),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
 export function useComments(taskId: string) {
   return useQuery({
     queryKey: taskKeys.comments(taskId),
@@ -53,16 +65,36 @@ export function useTaskActivity(taskId: string, enabled = true) {
 
 // --- writes -------------------------------------------------------------------------------------
 
-/** Put a task the API returned into the event's cached list (no refetch of all ~120 tasks). */
+type QueryClient = ReturnType<typeof useQueryClient>;
+
+/**
+ * Change one task in every cached list that holds it: its event's board and My Tasks. My Tasks
+ * rows keep their extra fields (event name, team, ...); only the task's own fields change.
+ */
+function patchTask(
+  queryClient: QueryClient,
+  eventId: string,
+  id: string,
+  change: (task: Task) => Partial<Task>,
+) {
+  queryClient.setQueryData<Task[]>(taskKeys.eventTasks(eventId), (list) =>
+    list?.map((t) => (t.id === id ? { ...t, ...change(t) } : t)),
+  );
+  queryClient.setQueryData<MyTask[]>(taskKeys.mine, (list) =>
+    list?.map((t) => (t.id === id ? { ...t, ...change(t) } : t)),
+  );
+}
+
+/** Put a task the API returned into the cached lists (no refetch of all ~120 tasks). */
 function useStoreTask(eventId: string) {
   const queryClient = useQueryClient();
   return (task: Task) => {
-    queryClient.setQueryData<Task[]>(taskKeys.eventTasks(eventId), (list) =>
-      list?.some((t) => t.id === task.id)
-        ? list.map((t) => (t.id === task.id ? task : t))
-        : [...(list ?? []), task],
-    );
+    const key = taskKeys.eventTasks(eventId);
+    const known = queryClient.getQueryData<Task[]>(key)?.some((t) => t.id === task.id);
+    if (known) patchTask(queryClient, eventId, task.id, () => task);
+    else queryClient.setQueryData<Task[]>(key, (list) => (list ? [...list, task] : list));
     queryClient.invalidateQueries({ queryKey: taskKeys.activity(task.id) });
+    // Who it's given to or which function it's in may have changed: My Tasks refetches.
     queryClient.invalidateQueries({ queryKey: taskKeys.mine });
   };
 }
@@ -89,28 +121,30 @@ export function useUpdateTask(eventId: string) {
  * Status changes show at once (optimistic) and roll back if the API says no. Helpers tap
  * these on a phone at a busy venue: waiting for the network on every tap would feel broken.
  */
-export function useSetTaskStatus(eventId: string) {
+export function useSetTaskStatus() {
   const queryClient = useQueryClient();
-  const store = useStoreTask(eventId);
-  const key = taskKeys.eventTasks(eventId);
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
+    mutationFn: ({ id, status }: { id: string; eventId: string; status: TaskStatus }) =>
       unwrap(api.PATCH("/tasks/{task_id}", { params: { path: { task_id: id } }, body: { status } })),
-    onMutate: async ({ id, status }) => {
-      await queryClient.cancelQueries({ queryKey: key });
-      const before = queryClient.getQueryData<Task[]>(key);
-      queryClient.setQueryData<Task[]>(key, (list) =>
-        list?.map((t) =>
-          // A done task is never late or at risk; other changes wait for the API's answer.
-          t.id === id ? { ...t, status, risk: status === "done" ? null : t.risk } : t,
-        ),
-      );
+    onMutate: async ({ id, eventId, status }) => {
+      const keys = [taskKeys.eventTasks(eventId), taskKeys.mine];
+      await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+      const before = keys.map((key) => [key, queryClient.getQueryData(key)] as const);
+      // A done task is never late or at risk; other changes wait for the API's answer.
+      patchTask(queryClient, eventId, id, (t) => ({
+        status,
+        risk: status === "done" ? null : t.risk,
+      }));
       return { before };
     },
     onError: (_error, _vars, context) => {
-      if (context?.before) queryClient.setQueryData(key, context.before);
+      for (const [key, data] of context?.before ?? []) queryClient.setQueryData(key, data);
     },
-    onSuccess: store, // the API's copy has the fresh risk
+    onSuccess: (task) => {
+      // The API's copy has the fresh risk and completed_at.
+      patchTask(queryClient, task.event_id, task.id, () => task);
+      queryClient.invalidateQueries({ queryKey: taskKeys.activity(task.id) });
+    },
   });
 }
 

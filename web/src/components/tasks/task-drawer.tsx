@@ -50,7 +50,41 @@ export function TaskDrawer({ ctx, tasks, taskId, defaultFunctionId, onCreated, o
   const title = taskId === "new" ? "New task" : (task?.title ?? "Task");
 
   return (
-    <Sheet open={taskId !== null} onOpenChange={(open) => !open && onClose()}>
+    <TaskSheet open={taskId !== null} title={title} onClose={onClose}>
+      {taskId === "new" ? (
+        <NewTask
+          ctx={ctx}
+          defaultFunctionId={
+            defaultFunctionId === "all" || defaultFunctionId === "event" ? null : defaultFunctionId
+          }
+          onCreated={onCreated}
+          onCancel={onClose}
+        />
+      ) : task ? (
+        <TaskView key={task.id} ctx={ctx} task={task} onDeleted={onClose} />
+      ) : (
+        taskId !== null && (
+          <p className="text-lg">This task was deleted, or it isn&apos;t given to you.</p>
+        )
+      )}
+    </TaskSheet>
+  );
+}
+
+/** The drawer itself: full screen on phones, a side panel on bigger screens, a big Close. */
+export function TaskSheet({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side="right"
         showCloseButton={false}
@@ -63,26 +97,7 @@ export function TaskDrawer({ ctx, tasks, taskId, defaultFunctionId, onCreated, o
             Close
           </Button>
         </div>
-        <div className="flex flex-col gap-6 p-4 pb-10 text-base">
-          {taskId === "new" ? (
-            <NewTask
-              ctx={ctx}
-              defaultFunctionId={
-                defaultFunctionId === "all" || defaultFunctionId === "event"
-                  ? null
-                  : defaultFunctionId
-              }
-              onCreated={onCreated}
-              onCancel={onClose}
-            />
-          ) : task ? (
-            <TaskView key={task.id} ctx={ctx} task={task} onDeleted={onClose} />
-          ) : (
-            taskId !== null && (
-              <p className="text-lg">This task was deleted, or it isn&apos;t given to you.</p>
-            )
-          )}
-        </div>
+        <div className="flex flex-col gap-6 p-4 pb-10 text-base">{children}</div>
       </SheetContent>
     </Sheet>
   );
@@ -190,7 +205,7 @@ function TaskView({
         <PriorityBadge priority={task.priority} />
       </div>
 
-      {canChangeStatus(team, task, userId) && <StatusPicker eventId={event.id} task={task} />}
+      {canChangeStatus(team, task, userId) && <StatusPicker task={task} />}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         <Detail label="Part of">{ctx.partName(task)}</Detail>
@@ -232,8 +247,12 @@ const STATUS_ICON: Record<TaskStatus, typeof CircleIcon> = {
 };
 
 /** Four big buttons, the current one filled in. Stuck lives here, not on the card. */
-export function StatusPicker({ eventId, task }: { eventId: string; task: Task }) {
-  const { change } = useChangeStatus(eventId);
+export function StatusPicker({
+  task,
+}: {
+  task: Pick<Task, "id" | "event_id" | "title" | "status">;
+}) {
+  const { change } = useChangeStatus();
   return (
     <div role="group" aria-labelledby={`status-${task.id}`} className="flex flex-col gap-2">
       <h3 id={`status-${task.id}`} className="text-lg font-semibold">
@@ -261,7 +280,7 @@ export function StatusPicker({ eventId, task }: { eventId: string; task: Task })
   );
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+export function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>

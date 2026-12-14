@@ -11,10 +11,10 @@ import { nextStep } from "@/lib/task-words";
 type Props = {
   task: Task;
   timeZone: string;
-  /** "Sangeet" or "Whole event". */
+  /** "Sangeet" or "Whole event" (My Tasks adds the event: "Sangeet · Rao Wedding"). */
   partName: string;
-  /** "Ravi", "You" or "Not given out". */
-  personName: string;
+  /** "Ravi", "You" or "Not given out". Left out on My Tasks, where it's always you. */
+  personName?: string;
   /** Show the status word (hidden inside a status column, where it would repeat the heading). */
   showStatus: boolean;
   canChangeStatus: boolean;
@@ -62,9 +62,11 @@ export function TaskCard({
         <Meta icon={LayersIcon} label="Part of">
           {partName}
         </Meta>
-        <Meta icon={UserIcon} label="Who">
-          {personName}
-        </Meta>
+        {personName && (
+          <Meta icon={UserIcon} label="Who">
+            {personName}
+          </Meta>
+        )}
         {task.due_at && (
           <Meta icon={CalendarClockIcon} label="Due">
             {whenLabel(task.due_at, timeZone)}

@@ -1,10 +1,11 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { FullPageLoading } from "@/components/page-states";
 import { PageShell, Panel, Section } from "@/components/page-shell";
+import { MyTasks } from "@/components/tasks/my-tasks";
 import { CreateTeamForm } from "@/components/teams/create-team-form";
 import { JoinTeamForm } from "@/components/teams/join-team-form";
 import { PendingRequest, TeamLink } from "@/components/teams/team-list";
@@ -52,6 +53,13 @@ function Home() {
   return (
     <>
       <h1 className="text-3xl font-semibold">Hi, {me.full_name.split(" ")[0]}</h1>
+
+      {/* First thing on the page: helpers open the app to see what to do. */}
+      {approved.length > 0 && (
+        <Suspense fallback={null}>
+          <MyTasks userId={me.id} />
+        </Suspense>
+      )}
 
       {approved.length > 0 && (
         <Section title="Your teams">

@@ -77,7 +77,7 @@ function Board({ ctx, tasks }: { ctx: BoardContext; tasks: Task[] }) {
   const planner = canManageTasks(team);
   const wide = useMediaQuery("(min-width: 1024px)");
   const drawer = useUrlParam("task");
-  const { change } = useChangeStatus(event.id);
+  const { change } = useChangeStatus();
   const [filters, setFilters] = useState<BoardFilters>({ functionId: "all", assigneeId: "all" });
   const [status, setStatus] = useState<StatusFilter>("open");
 

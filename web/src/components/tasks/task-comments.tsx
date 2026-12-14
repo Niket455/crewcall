@@ -19,7 +19,13 @@ import {
 import type { Team } from "@/lib/queries/teams";
 import { canDeleteComment, canEditComment } from "@/lib/task-permissions";
 
-type Props = { taskId: string; team: Team; userId: string; timeZone: string };
+type Props = {
+  taskId: string;
+  /** Only the caller's role matters here: planners may delete anyone's comment. */
+  team: Pick<Team, "my_role">;
+  userId: string;
+  timeZone: string;
+};
 
 /** The task's conversation: "Florist says 4 pm, not 3", "Need the van keys". Oldest first. */
 export function TaskComments({ taskId, team, userId, timeZone }: Props) {

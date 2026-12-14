@@ -8,7 +8,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ForbiddenError, InvalidInputError
-from app.models import Event, Function, MemberStatus, Task, TaskStatus, TeamMember, User
+from app.models import (
+    Event,
+    Function,
+    MemberStatus,
+    Task,
+    TaskStatus,
+    Team,
+    TeamMember,
+    TeamRole,
+    User,
+)
 from app.risk import Risk, risk_condition
 from app.schemas.events import TaskCreate
 from app.services import activity
@@ -101,21 +111,27 @@ async def list_event_tasks(
     return list(await session.scalars(query))
 
 
-async def list_my_tasks(session: AsyncSession, user: User) -> list[Task]:
-    """Tasks assigned to the caller, across every team they are still an approved member of."""
+MyTaskRow = tuple[Task, Event, Team, str | None, TeamRole]
+
+
+async def list_my_tasks(session: AsyncSession, user: User) -> list[MyTaskRow]:
+    """Tasks assigned to the caller, across every team they are still an approved member of,
+    each with its event, team, function name and the caller's role there. One query."""
     query = (
-        select(Task)
+        select(Task, Event, Team, Function.name, TeamMember.role)
         .join(Event, Event.id == Task.event_id)
+        .join(Team, Team.id == Event.team_id)
         .join(
             TeamMember,
             (TeamMember.team_id == Event.team_id)
             & (TeamMember.user_id == user.id)
             & (TeamMember.status == MemberStatus.APPROVED),
         )
+        .outerjoin(Function, Function.id == Task.function_id)
         .where(Task.assignee_id == user.id)
         .order_by(Task.due_at.asc().nulls_last(), Task.created_at)
     )
-    return list(await session.scalars(query))
+    return [tuple(row) for row in await session.execute(query)]
 
 
 async def get_task(session: AsyncSession, user: User, task_id: uuid.UUID) -> Task:

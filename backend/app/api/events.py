@@ -19,6 +19,7 @@ from app.schemas.events import (
     FunctionCreate,
     FunctionOut,
     FunctionUpdate,
+    MyTaskOut,
     TaskCreate,
     TaskOut,
     TaskUpdate,
@@ -146,10 +147,22 @@ async def list_event_tasks(
 
 
 # Declared before /tasks/{task_id} so "mine" isn't parsed as a task id.
-@router.get("/tasks/mine", response_model=list[TaskOut], tags=["tasks"])
+@router.get("/tasks/mine", response_model=list[MyTaskOut], tags=["tasks"])
 async def list_my_tasks(user: CurrentUser, session: SessionDep):
     """'My Tasks': everything assigned to me, across all my teams, soonest due first."""
-    return await task_service.list_my_tasks(session, user)
+    rows = await task_service.list_my_tasks(session, user)
+    return [
+        MyTaskOut(
+            **TaskOut.model_validate(task).model_dump(exclude={"risk"}),
+            event_name=event.name,
+            event_timezone=event.timezone,
+            team_id=team.id,
+            team_name=team.name,
+            function_name=function_name,
+            my_role=role,
+        )
+        for task, event, team, function_name, role in rows
+    ]
 
 
 @router.get("/tasks/{task_id}", response_model=TaskOut, tags=["tasks"])

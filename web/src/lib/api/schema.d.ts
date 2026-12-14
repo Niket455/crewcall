@@ -914,6 +914,65 @@ export interface components {
          */
         MemberStatus: "pending" | "approved";
         /**
+         * MyTaskOut
+         * @description A task in "My Tasks", which spans events and teams. It carries what the list shows
+         *     ("Sangeet · Rao-Mehta Wedding · Today, 3:00 pm"), so the app needs no request per event.
+         */
+        MyTaskOut: {
+            /** Assignee Id */
+            assignee_id: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Est Minutes */
+            est_minutes: number | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Event Timezone */
+            event_timezone: string;
+            /** Function Id */
+            function_id: string | null;
+            /** Function Name */
+            function_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            my_role: components["schemas"]["TeamRole"];
+            priority: components["schemas"]["TaskPriority"];
+            /** @description "overdue", "at_risk" or null, as of this response. Computed, never stored. */
+            readonly risk: components["schemas"]["Risk"] | null;
+            status: components["schemas"]["TaskStatus"];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * MyTeamOut
          * @description One of the caller's memberships, including pending requests.
          */
@@ -1974,7 +2033,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"][];
+                    "application/json": components["schemas"]["MyTaskOut"][];
                 };
             };
         };

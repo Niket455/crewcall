@@ -216,6 +216,22 @@ async def test_my_tasks(world: World, plan: Plan) -> None:
     assert nothing.json() == []
 
 
+async def test_my_tasks_carry_their_event_and_team(world: World, plan: Plan) -> None:
+    """My Tasks spans events: each task says where it belongs, so the app needs no extra calls."""
+    [member_task] = (await world.client.get("/tasks/mine", headers=world.member.headers)).json()
+    assert member_task["event_name"] == WEDDING["name"]
+    assert member_task["event_timezone"] == "Asia/Kolkata"
+    assert member_task["team_id"] == world.team_id
+    assert member_task["team_name"] == "Decor"
+    assert member_task["function_name"] == "Sangeet"
+    assert member_task["my_role"] == "member"
+    assert "risk" in member_task  # still a full task
+
+    [planner_task] = (await world.client.get("/tasks/mine", headers=world.planner.headers)).json()
+    assert planner_task["function_name"] is None  # an event-wide task
+    assert planner_task["my_role"] == "planner"
+
+
 # --- tasks: updating ----------------------------------------------------------------------------
 
 
