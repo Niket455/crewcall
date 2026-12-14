@@ -1,0 +1,56 @@
+"use client";
+
+import { AppHeader } from "@/components/app-header";
+import { RequireAuth } from "@/components/require-auth";
+
+/** Header + a signed-in-only, centred page. Every app screen uses it. */
+export function PageShell({
+  children,
+  signedOutTo,
+}: {
+  children: React.ReactNode;
+  signedOutTo?: "login" | "register";
+}) {
+  return (
+    <>
+      <AppHeader />
+      <RequireAuth signedOutTo={signedOutTo}>
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 p-4 pb-16">
+          {children}
+        </main>
+      </RequireAuth>
+    </>
+  );
+}
+
+export function Section({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-xl font-semibold">{title}</h2>
+          {description && <p className="text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A plain bordered box, used for list rows and small panels. */
+export function Panel({ className = "", children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div className={`rounded-2xl bg-card p-4 ring-1 ring-foreground/10 ${className}`}>{children}</div>
+  );
+}

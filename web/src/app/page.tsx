@@ -1,28 +1,100 @@
 "use client";
 
-import { AppHeader } from "@/components/app-header";
-import { RequireAuth } from "@/components/require-auth";
+import { PlusIcon } from "lucide-react";
+import { useState } from "react";
+
+import { FullPageLoading } from "@/components/page-states";
+import { PageShell, Panel, Section } from "@/components/page-shell";
+import { CreateTeamForm } from "@/components/teams/create-team-form";
+import { JoinTeamForm } from "@/components/teams/join-team-form";
+import { PendingRequest, TeamLink } from "@/components/teams/team-list";
+import { Button } from "@/components/ui/button";
+import { errorText } from "@/lib/api/unwrap";
 import { useAuth } from "@/lib/auth/auth-provider";
+import { useMyTeams, useWorkspaces } from "@/lib/queries/teams";
 
 export default function HomePage() {
   return (
-    <>
-      <AppHeader />
-      <RequireAuth>
-        <Home />
-      </RequireAuth>
-    </>
+    <PageShell>
+      <Home />
+    </PageShell>
   );
 }
 
 function Home() {
   const auth = useAuth();
-  const firstName = auth.status === "signed-in" ? auth.user.full_name.split(" ")[0] : "";
+  const teams = useMyTeams();
+  const workspaces = useWorkspaces();
+  const [showCreate, setShowCreate] = useState(false);
+
+  if (auth.status !== "signed-in") return null;
+  if (teams.isPending || workspaces.isPending) return <FullPageLoading />;
+  if (teams.isError) return <p role="alert">{errorText(teams.error)}</p>;
+
+  const me = auth.user;
+  const owned = (workspaces.data ?? []).filter((ws) => ws.owner_id === me.id);
+  const ownedIds = new Set(owned.map((ws) => ws.id));
+  const approved = teams.data.filter((t) => t.status === "approved");
+  const pending = teams.data.filter((t) => t.status === "pending");
+  const isNew = approved.length === 0 && pending.length === 0;
+
+  const createSection = (
+    <Section
+      title="Set up a team"
+      description="For planners: make a team, then invite your people."
+    >
+      <Panel>
+        <CreateTeamForm ownedWorkspaces={owned} />
+      </Panel>
+    </Section>
+  );
+
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 p-4">
-      <h1 className="text-3xl font-semibold">Hi, {firstName}</h1>
-      {/* Slice 2 replaces this with the teams list and "Join a team". */}
-      <p className="mt-2 text-lg text-muted-foreground">Your teams will show here.</p>
-    </main>
+    <>
+      <h1 className="text-3xl font-semibold">Hi, {me.full_name.split(" ")[0]}</h1>
+
+      {approved.length > 0 && (
+        <Section title="Your teams">
+          <div className="flex flex-col gap-3">
+            {approved.map((team) => (
+              <TeamLink
+                key={team.membership_id}
+                team={team}
+                isOwner={ownedIds.has(team.workspace_id)}
+              />
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {pending.length > 0 && (
+        <Section title="Waiting to join">
+          <div className="flex flex-col gap-3">
+            {pending.map((team) => (
+              <PendingRequest key={team.membership_id} team={team} />
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section
+        title="Join a team"
+        description={isNew ? "Got a code from your planner? Type it here." : undefined}
+      >
+        <Panel>
+          <JoinTeamForm />
+        </Panel>
+      </Section>
+
+      {/* Planners set up teams; helpers rarely need this, so it stays folded away for them. */}
+      {owned.length > 0 || showCreate ? (
+        createSection
+      ) : (
+        <Button variant="ghost" className="self-start" onClick={() => setShowCreate(true)}>
+          <PlusIcon aria-hidden />
+          Planning events yourself? Set up a team
+        </Button>
+      )}
+    </>
   );
 }

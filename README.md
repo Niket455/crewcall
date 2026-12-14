@@ -75,6 +75,7 @@ web/              Next.js app
   src/app/        pages, plus /session/* route handlers (login, refresh, logout)
   src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
   src/lib/auth/   session (access token in memory) and the AuthProvider
+  src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
   src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
 docker/           Postgres init scripts (creates crewcall_test)
 infra/supabase/   cron.sql: pg_cron job that calls /internal/scan in production
@@ -261,6 +262,16 @@ hides it.
 **Simple by design.** Many users are event helpers, not tech people, often on a phone at the
 venue. So: big buttons and text (44px+ tap targets), plain words ("To do / Doing / Stuck /
 Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight on their tasks.
+
+**Screens so far**
+
+| Screen | Who | What |
+|---|---|---|
+| `/login`, `/register` | everyone | Big fields, "Show" for passwords, errors in plain words |
+| `/` | everyone | Your teams, requests waiting for approval, "Join a team" with a code, and "Set up a team" for planners |
+| `/join/CODE` | everyone | The link planners share (e.g. on WhatsApp). Signed out: create an account first, then one tap to join |
+| `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
+| `/teams/[id]` | team | Events (next slice) |
 
 **How sign-in works**
 

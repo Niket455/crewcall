@@ -114,6 +114,13 @@ export async function apiError(response: Response): Promise<ApiError> {
 const PLAIN_WORDS: Record<string, string> = {
   "Invalid email or password": "That email or password is not right. Please try again.",
   "Email already registered": "An account with this email already exists. Try logging in.",
+  "No team with this join code":
+    "We couldn't find a team with that code. Check the code with your planner.",
+  "Your request to join this team is already pending":
+    "You've already asked to join this team. A planner needs to approve you.",
+  "You are already a member of this team": "You're already in this team.",
+  "A team with this name already exists in this workspace":
+    "You already have a team with this name. Pick another name.",
 };
 
 export function friendlyMessage(status: number, detail: unknown): string {

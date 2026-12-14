@@ -105,6 +105,12 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Slices (one commit each): 1 scaffold+auth, 2 teams+manage, 3 events+timeline, 4 board+task
     drawer, 5 My Tasks, 6 dashboard, 7 notification bell + dev scan loop + dev seed.
   - Later: board drag-and-drop and a Playwright smoke test (Phase 6); visual polish pass.
+  - Slice 2 done: home (my teams, waiting requests, join by code, "Set up a team" that also
+    creates the company/workspace), `/join/[code]` (signed out -> register, one-tap join),
+    `/teams/[id]` (Events placeholder) and `/teams/[id]/people` (invite link + WhatsApp share,
+    let in/decline, roles, remove, leave, owner rename/delete). Query hooks in
+    `src/lib/queries/`, button rules in `src/lib/team-permissions.ts`, UI words in
+    `src/lib/words.ts`. Dynamic routes: server `page.tsx` wraps a client screen in <Suspense>.
   - Slice 1 done: scaffold, session handlers, typed client (openapi-fetch), AuthProvider,
     login/register, web CI job. After any API change: `python scripts/export_openapi.py`
     (backend/) then `npm run gen:api` (web/); commit both files.
