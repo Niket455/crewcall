@@ -127,6 +127,29 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     My Tasks with big Start / Done / Stuck buttons; plain words (To do / Doing / Stuck / Done,
     "Today, 3:00 pm", "Late"); colour plus a word, never colour alone; one-tap join links
     `/join/CODE`; phone first, large tap targets, labelled icons, undo for status changes.
+  - **Next: slice 4 (task board + task drawer). Handoff notes:**
+    - Start with a short design proposal for Niket's approval (no code first).
+    - Backend is ready (Phase 1), so no API changes are expected:
+      `POST/GET /events/{id}/tasks` (filters `function_id`, `status`, `assignee_id`, `risk`),
+      `GET/PATCH/DELETE /tasks/{id}`, `GET /tasks/mine`; comments
+      `POST/GET /tasks/{id}/comments`, `PATCH/DELETE /comments/{id}`; activity
+      `GET /tasks/{id}/activity`. TaskCreate: title, description?, function_id? (none = whole
+      event), assignee_id? (approved team member), priority (low|medium|high|urgent, default
+      medium), due_at?, est_minutes?. Status: todo|in_progress|blocked|done. `TaskOut.risk`.
+    - Rules the UI must mirror: members see only their own tasks and may change only `status`;
+      planners do everything. Due times without an offset are read in the event's timezone
+      (send local "YYYY-MM-DDTHH:MM", like functions in slice 3).
+    - Likely shape: a "Tasks" view on `/events/[id]` (next to the timeline), grouped by status
+      columns on desktop and a status filter on phones; tap a task to open a drawer (edit,
+      assignee picker from `useMembers`, comments, history). Words: To do / Doing / Stuck / Done,
+      "Late", "At risk" (colour plus word). Undo toast for status changes.
+    - Reuse: `src/lib/queries/events.ts` pattern for a new `queries/tasks.ts`; `event-time.ts`
+      for due dates; `ConfirmButton`, `PageShell`/`Panel`/`Section`, `FormField`, `errorText`.
+    - Local test data (dev DB only): owner `asha.web-test@example.com`, planner
+      `ravi.web-test@example.com` (password not stored in the repo; if unknown, register fresh
+      test users through the UI), team Decor, and Niket's own event "Niket Wedding". No member-role test user yet: create one through the
+      join link to check the read-only view.
+    - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running.
 - Decided: team members can be co-planners (role `planner`). Open: product name.
 
 ## Code conventions
