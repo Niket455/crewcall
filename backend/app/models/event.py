@@ -10,7 +10,7 @@ import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -61,7 +61,16 @@ class Function(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "tasks"
-    __table_args__ = (CheckConstraint("est_minutes > 0", name="est_minutes_positive"),)
+    __table_args__ = (
+        CheckConstraint("est_minutes > 0", name="est_minutes_positive"),
+        # The time engine's scan: "open tasks with a deadline, by deadline". Partial, so done
+        # tasks (most of them, once an event is over) cost nothing.
+        Index(
+            "ix_tasks_open_due_at",
+            "due_at",
+            postgresql_where=text("status <> 'done' AND due_at IS NOT NULL"),
+        ),
+    )
 
     event_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("events.id", ondelete="CASCADE"), index=True

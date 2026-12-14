@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Only good enough for a laptop. Production refuses to start with it (see below).
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me-0123456789"
+DEV_INTERNAL_SECRET = "dev-only-internal-secret-change-me-0123456789"
 
 
 def to_sqlalchemy_url(url: str) -> str:
@@ -33,14 +34,24 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
 
+    # Shared secret for /internal/* (pg_cron sends it in the X-Internal-Secret header).
+    internal_secret: str = DEV_INTERNAL_SECRET
+
     @model_validator(mode="after")
-    def _require_real_secret_outside_dev(self) -> "Settings":
-        if not self.jwt_secret.strip():  # "JWT_SECRET=" in .env means "not set", never "empty key"
+    def _require_real_secrets_outside_dev(self) -> "Settings":
+        # "JWT_SECRET=" in .env means "not set", never "empty key".
+        if not self.jwt_secret.strip():
             self.jwt_secret = DEV_JWT_SECRET
-        if self.app_env not in ("dev", "test") and (
-            self.jwt_secret == DEV_JWT_SECRET or len(self.jwt_secret) < 32
+        if not self.internal_secret.strip():
+            self.internal_secret = DEV_INTERNAL_SECRET
+        if self.app_env in ("dev", "test"):
+            return self
+        for name, value, dev_value in (
+            ("JWT_SECRET", self.jwt_secret, DEV_JWT_SECRET),
+            ("INTERNAL_SECRET", self.internal_secret, DEV_INTERNAL_SECRET),
         ):
-            raise ValueError("Set JWT_SECRET to a random string of 32+ characters in production.")
+            if value == dev_value or len(value) < 32:
+                raise ValueError(f"Set {name} to a random string of 32+ characters in production.")
         return self
 
     @property

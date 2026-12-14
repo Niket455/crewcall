@@ -11,6 +11,7 @@ from fastapi import status as http_status
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import TaskStatus
+from app.risk import Risk
 from app.schemas.events import (
     EventCreate,
     EventOut,
@@ -128,10 +129,19 @@ async def list_event_tasks(
     function_id: uuid.UUID | None = None,
     status: TaskStatus | None = None,
     assignee_id: uuid.UUID | None = None,
+    risk: Risk | None = None,
 ):
-    """Planners get all tasks (filterable); members only get tasks assigned to them."""
+    """Planners get all tasks (filterable); members only get tasks assigned to them.
+
+    `risk=at_risk` or `risk=overdue` keeps only tasks in that state right now."""
     return await task_service.list_event_tasks(
-        session, user, event_id, function_id=function_id, status=status, assignee_id=assignee_id
+        session,
+        user,
+        event_id,
+        function_id=function_id,
+        status=status,
+        assignee_id=assignee_id,
+        risk=risk,
     )
 
 

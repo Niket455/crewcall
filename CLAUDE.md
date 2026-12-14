@@ -83,16 +83,20 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     hashed and rotated per use, where reuse revokes the family; logout-all.
   - Workspaces, teams, join + approval, roles, rename/delete.
   - Events, functions and tasks; comments; activity log.
-- **Next: Phase 2 (time engine).** Start with a short design proposal for Niket's approval, covering:
-  - the `notifications` table: user, task, kind, dedupe_key unique, read_at;
-  - `POST /internal/scan`, protected by a shared secret from an env var;
-  - reminder windows (24h, 2h, overdue);
-  - at-risk calculation;
-  - notification list / mark-read endpoints;
-  - how pg_cron calls the scan in Supabase (locally, tests call it directly).
-  
-  Note: the task field is `est_minutes` (the "est_duration" in Key rules). `due_at` may be null.
-  Tasks with `status=done` have `completed_at`.
+- Phase 2 done (time engine):
+  - `notifications` table (kind `due_24h|due_2h|overdue`, `due_at` snapshot, unique `dedupe_key`
+    = `kind:task:user:due_at`, `read_at`). `app/services/scan.py` `run_scan(session, now)`: one
+    INSERT ... SELECT ... ON CONFLICT DO NOTHING per kind, guarded by an advisory xact lock.
+  - Windows: 24h when due-24h <= now < due-2h; 2h when due-2h <= now < due; overdue when
+    now >= due. Reminders go to the assignee; overdue also to approved planners (incl. owner). Unassigned tasks: none.
+  - `POST /internal/scan` needs `X-Internal-Secret` = `INTERNAL_SECRET` (prod refuses dev value).
+    Supabase setup: `infra/supabase/cron.sql` (pg_cron + pg_net + Vault), applied in Phase 7.
+  - At-risk in `app/risk.py` (Python `task_risk` + SQL `risk_condition`, tested to agree);
+    `TaskOut.risk`, `?risk=` filter. `blocked` counts as started. Never stored.
+  - Notifications visible only while the user can still see the task (approved member AND
+    planner or assignee). Endpoints: list, unread-count, `{id}/read`, read-all.
+  - Agreed exception: scan inserts and mark-read write no activity_log entry.
+- **Next: Phase 3 (web app).** Start with a short design proposal for Niket's approval.
 - Decided: team members can be co-planners (role `planner`). Open: product name.
 
 ## Code conventions
@@ -100,7 +104,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 - Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict/InvalidInput); one
   handler in `main.py` maps them to HTTP.
 - Permission checks only via `app/services/access.py`.
-- Every write calls `activity.record(...)` before commit.
+- Every write calls `activity.record(...)` before commit. Exceptions: the scan's notification
+  inserts and marking notifications read (system output / personal inbox state).
 - Models: `UUIDPrimaryKeyMixin` and `TimestampMixin` (from `app/models/base.py`, which also sets
   `eager_defaults`); enums via `text_enum` (VARCHAR + CHECK, not native ENUM). Export new models
   in `app/models/__init__.py`.

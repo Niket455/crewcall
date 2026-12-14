@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 
-from app.config import DEV_JWT_SECRET, Settings, get_settings
+from app.config import DEV_INTERNAL_SECRET, DEV_JWT_SECRET, Settings, get_settings
 from app.security import (
     JWT_ALGORITHM,
     InvalidTokenError,
@@ -84,12 +84,19 @@ def test_refresh_tokens_are_random_and_hash_stably() -> None:
 
 
 def test_production_refuses_the_dev_secret() -> None:
+    real = "x" * 40
     with pytest.raises(ValueError, match="JWT_SECRET"):
-        Settings(app_env="prod", jwt_secret=DEV_JWT_SECRET)
+        Settings(app_env="prod", jwt_secret=DEV_JWT_SECRET, internal_secret=real)
     with pytest.raises(ValueError, match="JWT_SECRET"):
-        Settings(app_env="prod", jwt_secret="")  # empty means unset, so also refused
-    Settings(app_env="prod", jwt_secret="x" * 40)  # a real secret is accepted
+        Settings(app_env="prod", jwt_secret="", internal_secret=real)  # empty means unset
+    with pytest.raises(ValueError, match="INTERNAL_SECRET"):
+        Settings(app_env="prod", jwt_secret=real, internal_secret=DEV_INTERNAL_SECRET)
+    with pytest.raises(ValueError, match="INTERNAL_SECRET"):
+        Settings(app_env="prod", jwt_secret=real, internal_secret="too-short")
+    Settings(app_env="prod", jwt_secret=real, internal_secret="y" * 40)  # real secrets: accepted
 
 
 def test_empty_secret_in_dev_falls_back_to_dev_secret() -> None:
-    assert Settings(app_env="dev", jwt_secret="").jwt_secret == DEV_JWT_SECRET
+    settings = Settings(app_env="dev", jwt_secret="", internal_secret="")
+    assert settings.jwt_secret == DEV_JWT_SECRET
+    assert settings.internal_secret == DEV_INTERNAL_SECRET

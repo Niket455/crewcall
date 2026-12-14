@@ -4,13 +4,13 @@ AI-assisted operations app for event planners. A planner breaks an event (e.g. a
 functions and tasks, assigns them to team members, and tracks deadlines, with reminders, at-risk
 detection and AI-drafted plans.
 
-> **Status:** Phase 1 (core backend API) is complete: 115 tests pass in CI against real Postgres.
-> Next up: Phase 2, the time engine (reminders, at-risk detection, notifications).
+> **Status:** Phase 2 (time engine) is complete on top of the Phase 1 API: reminders, at-risk
+> detection and notifications, all tested against real Postgres. Next up: Phase 3, the web app.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
 
-A complete REST API (29 routes) for:
+A complete REST API for:
 
 - **Accounts:** register, log in, refresh, log out on one device or on all devices.
 - **Workspaces and teams:** an owner runs several teams; people join with a code and a planner
@@ -18,6 +18,8 @@ A complete REST API (29 routes) for:
 - **Events → functions → tasks:** plan a multi-day event in its own timezone, split it into
   functions, and assign tasks with priority, status, due time and estimated duration.
 - **Comments** on tasks and an **activity log** of every change.
+- **Time engine:** a scan every minute sends reminders 24h and 2h before a deadline and when a
+  task is overdue (each exactly once), and flags tasks that are at risk of running late.
 - **Permissions** enforced in one place and covered by a test for each rule.
 
 ## Roadmap
@@ -26,8 +28,8 @@ A complete REST API (29 routes) for:
 |---|---|---|
 | 0 | Foundations: repo, Postgres, lint, tests, CI | ✅ Done |
 | 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
-| 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | Next |
-| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | Planned |
+| 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | ✅ Done |
+| 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks | Next |
 | 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
 | 4 | Real-time updates (WebSockets, polling fallback) | Planned |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
@@ -60,6 +62,7 @@ backend/          FastAPI app
     security.py   password hashing and tokens
     errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
     timeutil.py   reads times without an offset in the event's timezone
+    risk.py       the at-risk rule (Python for responses, SQL for filters)
   migrations/     Alembic migration scripts
   tests/          pytest tests (run against real Postgres)
   alembic.ini            Alembic config (DB URL comes from .env, not this file)
@@ -68,6 +71,7 @@ backend/          FastAPI app
   pyproject.toml         ruff + pytest config
 web/              Next.js app (Phase 3)
 docker/           Postgres init scripts (creates crewcall_test)
+infra/supabase/   cron.sql: pg_cron job that calls /internal/scan in production
 docker-compose.yml       local Postgres
 .env.example             env vars template
 .github/workflows/ci.yml lint, migration check and tests on every push/PR
@@ -170,7 +174,7 @@ optionally, to one of its functions.
 | `GET/PATCH/DELETE /events/{id}` | Read / edit / delete an event (edit and delete: planner) |
 | `POST/GET /events/{id}/functions` | Add (planner) / list functions, in time order |
 | `PATCH/DELETE /functions/{id}` | Edit / delete a function (planner) |
-| `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id` |
+| `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id`, `risk` |
 | `GET /tasks/mine` | My tasks across all my teams |
 | `GET/PATCH/DELETE /tasks/{id}` | Read / edit (members: status only) / delete (planner) |
 
@@ -191,6 +195,49 @@ Task status: `todo`, `in_progress`, `blocked`, `done`. Priority: `low`, `medium`
     `task.deleted`, `comment.added`, `event.*`, `function.*`, `member.join_requested`,
     `member.approved`, `member.role_changed`, `member.removed`, `member.left`, `team.created`,
     `team.renamed`, `team.join_code_rotated`.
+
+## Time engine: reminders, at-risk, notifications
+
+**Reminders.** `POST /internal/scan` checks every open, assigned task with a deadline and creates
+the notifications that are due:
+
+| Kind | When | Who |
+|---|---|---|
+| `due_24h` | from 24h to 2h before the deadline | assignee |
+| `due_2h` | in the last 2h before the deadline | assignee |
+| `overdue` | from the deadline on | assignee + the team's planners and owner |
+
+- **Exactly once:** each notification has a unique `dedupe_key`
+  (`kind:task:user:deadline`), and the scan inserts with `ON CONFLICT DO NOTHING`. Moving a
+  deadline or reassigning a task starts fresh reminders; reopening a done task does not repeat old ones.
+- **Windows, not exact minutes:** a missed scan is caught up by the next one. A task added 1 hour
+  before its deadline gets only the 2h reminder.
+- Done and unassigned tasks, and tasks with no deadline, get no reminders.
+- The scan is protected by the `X-Internal-Secret` header (`INTERNAL_SECRET` env var). In
+  production Supabase's pg_cron calls it every minute (`infra/supabase/cron.sql`). Locally:
+
+  ```powershell
+  curl.exe -X POST http://localhost:8000/internal/scan -H "X-Internal-Secret: dev-only-internal-secret-change-me-0123456789"
+  ```
+
+**At risk.** Every task response has a `risk` field: `overdue`, `at_risk` or `null`.
+A task is at risk when it is not done and either the time left is less than `est_minutes`, or it
+is due within 2 hours and still `todo` (`blocked` counts as started). Computed on every read,
+never stored. Filter with `GET /events/{id}/tasks?risk=at_risk` (or `overdue`).
+
+**Notifications** (your own only; someone else's is a 404):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /notifications` | Newest first; `unread=true`, `limit`, `before` for paging |
+| `GET /notifications/unread-count` | `{"unread": n}` for the bell badge |
+| `POST /notifications/{id}/read` | Mark one read (idempotent) |
+| `POST /notifications/read-all` | Mark all read |
+
+Each notification carries a ready-made `message` with the time in the event's timezone, e.g.
+"Due within 2 hours: Set up Sangeet stage (Sun 14 Feb, 15:00 IST)". You see a notification only
+while you can still see its task: leaving the team, being demoted, or the task being reassigned
+hides it.
 
 ## Database migrations
 

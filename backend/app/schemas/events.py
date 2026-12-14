@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -9,10 +9,12 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    computed_field,
     model_validator,
 )
 
 from app.models import TaskPriority, TaskStatus
+from app.risk import Risk, task_risk
 from app.schemas.common import Name
 
 
@@ -145,3 +147,14 @@ class TaskOut(BaseModel):
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def risk(self) -> Risk | None:
+        """ "overdue", "at_risk" or null, as of this response. Computed, never stored."""
+        return task_risk(
+            status=self.status,
+            due_at=self.due_at,
+            est_minutes=self.est_minutes,
+            now=datetime.now(UTC),
+        )

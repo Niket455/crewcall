@@ -1,0 +1,38 @@
+-- Run the time engine every minute from inside Supabase.
+--
+-- Apply once by hand in the Supabase SQL editor (Phase 7, after the API is deployed on Render).
+-- Not an Alembic migration on purpose: local Docker Postgres and CI have no pg_cron or pg_net, and
+-- the URL and secret differ per environment. Locally and in tests, call /internal/scan directly.
+--
+-- pg_cron schedules the job; pg_net makes the HTTP call (asynchronous, so a slow Render cold
+-- start never blocks the database). A failed or timed-out call is harmless: reminders work in
+-- windows, so the next minute's scan catches up, and dedupe keys stop any double sends.
+
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- 1. Store the shared secret in Supabase Vault (encrypted at rest), never in the job's SQL.
+--    Use the same value as INTERNAL_SECRET on Render. Run this line once, with the real value:
+-- select vault.create_secret('<INTERNAL_SECRET value>', 'internal_secret');
+
+-- 2. Schedule the scan. Re-running cron.schedule with the same name replaces the job.
+select cron.schedule(
+  'crewcall-scan',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://<your-api>.onrender.com/internal/scan',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'X-Internal-Secret',
+      (select decrypted_secret from vault.decrypted_secrets where name = 'internal_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000  -- Render free tier can take ~50 s to wake up
+  );
+  $$
+);
+
+-- Check it:   select * from cron.job_run_details order by start_time desc limit 10;
+--             select status_code, content from net._http_response order by created desc limit 10;
+-- Stop it:    select cron.unschedule('crewcall-scan');

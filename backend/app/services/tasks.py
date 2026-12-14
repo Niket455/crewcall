@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ForbiddenError, InvalidInputError
 from app.models import Event, Function, MemberStatus, Task, TaskStatus, TeamMember, User
+from app.risk import Risk, risk_condition
 from app.schemas.events import TaskCreate
 from app.services import activity
 from app.services.access import EventAccess, get_event_access, get_task_access
@@ -82,6 +83,7 @@ async def list_event_tasks(
     function_id: uuid.UUID | None = None,
     status: TaskStatus | None = None,
     assignee_id: uuid.UUID | None = None,
+    risk: Risk | None = None,
 ) -> list[Task]:
     access = await get_event_access(session, event_id, user)
     query = select(Task).where(Task.event_id == event_id)
@@ -93,6 +95,8 @@ async def list_event_tasks(
         query = query.where(Task.status == status)
     if assignee_id is not None:
         query = query.where(Task.assignee_id == assignee_id)
+    if risk is not None:
+        query = query.where(risk_condition(risk, datetime.now(UTC)))
     query = query.order_by(Task.due_at.asc().nulls_last(), Task.created_at)
     return list(await session.scalars(query))
 
