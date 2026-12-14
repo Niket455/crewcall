@@ -144,7 +144,38 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     drawer (shared `TaskSheet`) has status, details, comments, history; planners get "Open in
     the event to edit". `useSetTaskStatus()` patches both the event list and `taskKeys.mine`
     caches (`patchTask`); My Tasks polls every 60 s. Member view clicked through in a browser.
-  - **Next: slice 6 (planner dashboard).** Start with a short design proposal.
+  - **Next: slice 6 (planner dashboard). Handoff notes:**
+    - State at handover (2026-12-14): slices 1-5 committed on `main`; slices 4 (`e669751`) and 5
+      (`697e101`) are NOT pushed yet (`main` is 2 ahead of `origin`), so CI hasn't run on them.
+      Push only when Niket asks, then check `gh run list`. Locally: 162 backend tests, 79 web
+      tests, lint, typecheck and build all pass. The untracked handbook PDF in the repo root is
+      Niket's; never commit it.
+    - Start with a short design proposal for Niket's approval (no code first). Goal: the
+      planner's "how is my event going, and what needs me now?" view.
+    - Likely shape: per event, counts of Late / At risk / Stuck / not given out, and done vs
+      total; a "Needs attention" list across the planner's events (late and stuck first), each
+      opening the task drawer; progress per function ("Sangeet: 8 of 12 done"). Where it lives is
+      part of the proposal (team Events tab, or planner section of `/`); members never see it.
+    - Open question for the proposal: compute from per-event task lists the web already loads
+      (`GET /events/{id}/tasks`, `?risk=` filter exists, `TaskOut.risk` computed per response)
+      or add a small summary endpoint (e.g. `GET /teams/{id}/dashboard` with counts via SQL,
+      reusing `risk_condition` from `app/risk.py`). Recommendation to bring: the endpoint, since
+      a team may have several events and N task-list requests don't scale; any new endpoint
+      needs permission tests (planners only; members 403, outsiders 404) and the OpenAPI/types
+      regeneration in the same commit.
+    - Also available: `GET /teams/{id}/events`, `GET /teams/{id}/activity` (planners; paginated
+      with `limit`/`before`) for a "recent changes" panel, `activitySentence` in
+      `src/lib/task-words.ts` to word it.
+    - Reuse: `TaskCard`, `TaskSheet`/`TaskDrawer` (needs a `BoardContext`; see `task-board.tsx`),
+      badges in `components/tasks/task-badges.tsx`, `useUrlParam` for `?task=`, `PageShell wide`
+      + `<Narrow>`, `whenLabel`. Keep the words and colour-plus-word rules.
+    - Browser state: the in-app browser is signed in as the member `mohan.slice5@example.com`.
+      To check planner screens use `tara.slice5@example.com` (owner of "Slice 5 Crew"); ask
+      Niket before logging anyone out. Test passwords are not in the repo; if unknown, register
+      fresh test users (UI or `POST /auth/register` on the local API) and say so.
+    - Slice 7 after this: notification bell (`/notifications` list, unread-count, read, read-all
+      exist), a dev loop that calls `POST /internal/scan` every minute, and a dev seed script
+      (a realistic multi-day wedding) to replace the hand-made test events.
   - Local test data (dev DB only): owner `asha.web-test@example.com`, planner
     `ravi.web-test@example.com` (passwords not stored in the repo; register fresh test users
     through the UI if unknown), team Decor, Niket's own event "Niket Wedding" (leave it alone),
