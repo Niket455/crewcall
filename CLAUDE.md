@@ -227,8 +227,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
   it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
   versioning, eval suite) for Niket's approval before code.
-- **Phase 7 (deploy): in progress** (approved by Niket 2026-12-15, before Phase 5). Nothing is
-  online yet. One commit per slice; commit/push only when asked.
+- **Phase 7 (deploy): in progress** (approved by Niket 2026-12-15, before Phase 5).
+  One commit per slice; commit/push only when asked.
   - Slices: 1 ready for hosting (done), 2 first deploy with the link not shared (Niket follows
     `docs/deploy.md`; add a live-check script; fix what breaks), 3 rate limits, 4 demo, 5 go
     public (full live tests, README link and screenshots, demo video script).
@@ -242,11 +242,13 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   - Decisions: everything in Singapore; never add a payment card; sign-up stays open, with a
     "don't enter real client data" note; the GitHub repo goes public in slice 5 after a scan of
     the whole history for secrets; Vercel may train on Hobby content, accepted for that reason.
-  - Slice 3 plan: limits on login, register and the demo buttons, counted in memory (free Render
-    runs one instance). Failed logins count per visitor AND email, so nobody can lock others out.
-    Render sets `FORWARDED_ALLOW_IPS=*`, so uvicorn believes any X-Forwarded-For and a direct
-    caller can fake an IP: trust a visitor IP only when a secret shared by Vercel and the API
-    comes with it. Login reaches the API through the Next session handler, not the rewrite.
+  - Slice 3 (rate limits): `app/rate_limit.py` (in memory, one process): 10 wrong passwords per
+    visitor+account and 100 logins per visitor in 15 min, 30 sign-ups per visitor per hour; 429 with
+    `Retry-After`. `Visitor` in `api/deps.py` believes an address only with `WEB_PROXY_SECRET`
+    (required in prod on both sides; same value in Render and Vercel), else everyone is "direct" and
+    shares one count. Never use X-Forwarded-For: Render passes on fakes. Sign-up therefore goes
+    through `/session/register`, not `/api`. IPv6 counts per /64. Slice 4's demo buttons need a
+    limiter too: add it to `ALL_LIMITERS` so tests reset it.
   - Slice 4 plan: one shared demo, rebuilt every night by pg_cron through a secret-protected
     endpoint (the seed's dates go stale otherwise). Login page gets "Try as planner" / "Try as
     helper"; the password stays on the server. Demo accounts can create and edit tasks, change

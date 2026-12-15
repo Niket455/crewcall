@@ -72,7 +72,7 @@ backend/          FastAPI app
   pyproject.toml         ruff + pytest config
   scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current)
 web/              Next.js app
-  src/app/        pages, plus /session/* route handlers (login, refresh, logout)
+  src/app/        pages, plus /session/* route handlers (login, register, refresh, logout)
   src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
   src/lib/auth/   session (access token in memory) and the AuthProvider
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
@@ -449,9 +449,27 @@ Supabase (Postgres + pg_cron), Render (API) and Vercel (web), all on free plans.
   during a deploy. Each opens at most 6 (`DB_POOL_SIZE` 5, plus the live-updates listener).
 - **Two password checks at a time.** Argon2 takes 64 MB per check and the server has 512 MB, so a
   burst of logins waits its turn, without holding a database connection meanwhile.
+- **Limits are counted in memory**, because there is one server process. See below.
 - **Migrations run in the build**, so a broken one cancels the deploy.
 - **Bad settings stop the deploy.** In production the API refuses dev secrets, the dev database and
   the pooler port that breaks live updates, and always encrypts its database connection.
+
+### Limits on logins and sign-ups
+
+| What | Limit | Counted per |
+|---|---|---|
+| Wrong passwords | 10 in 15 minutes | Visitor **and** account |
+| All logins | 100 in 15 minutes | Visitor |
+| New accounts | 30 in an hour | Visitor |
+
+Over a limit, the API answers 429 with a `Retry-After` header and says how long to wait.
+
+- **Nobody can lock you out.** Counting wrong passwords per account alone would let anyone block its
+  owner by guessing badly. The price: someone with many addresses gets ten tries from each.
+- **A visitor is an address, and addresses can be faked.** Render passes on any `X-Forwarded-For` a
+  caller invents. So the API believes only the website's server, which sends the address Vercel saw
+  together with a shared secret (`WEB_PROXY_SECRET`). All direct callers share one count.
+- **The per-visitor limits are generous** because a crew on the venue's Wi-Fi is one address.
 
 ## Quality checks (same as CI)
 

@@ -6,6 +6,8 @@
  * call /session/refresh, which uses the httpOnly cookie to get a fresh access token.
  */
 
+import type { components } from "@/lib/api/schema";
+
 let accessToken: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -37,7 +39,7 @@ export class ApiError extends Error {
   }
 }
 
-async function callSession(action: "login" | "refresh" | "logout", body?: unknown) {
+async function callSession(action: "login" | "register" | "refresh" | "logout", body?: unknown) {
   try {
     return await fetch(`/session/${action}`, {
       method: "POST",
@@ -83,6 +85,12 @@ function withCrossTabLock<T>(work: () => Promise<T>): Promise<T> {
     return navigator.locks.request("crewcall-session-refresh", work) as Promise<T>;
   }
   return work();
+}
+
+/** Create an account. Doesn't log in. */
+export async function register(body: components["schemas"]["RegisterIn"]): Promise<void> {
+  const response = await callSession("register", body);
+  if (!response.ok) throw await apiError(response);
 }
 
 export async function logIn(email: string, password: string): Promise<void> {

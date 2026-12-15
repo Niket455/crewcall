@@ -3,6 +3,7 @@
 It signs up a planner and a helper with random passwords, then checks:
 - login, and staying signed in (the refresh cookie rotates, and an old one is refused);
 - a live change reaches the other person, and how fast;
+- guessing a password is stopped, and a made-up address doesn't help;
 - one reminder arrives from pg_cron, and the next two scans don't repeat it (~4 minutes).
 
 It deletes its workspace (team, event and task with it) at the end, even after a failure. The app
@@ -57,7 +58,9 @@ class Person:
 
     async def sign_up(self) -> None:
         body = {"email": self.email, "password": self.password, "full_name": f"Check {self.name}"}
-        self.id = (await self.api("POST", "/auth/register", body))["id"]
+        response = await self.session("register", body)
+        response.raise_for_status()
+        self.id = response.json()["id"]
 
     async def log_in(self) -> float:
         start = time.perf_counter()
@@ -82,6 +85,21 @@ async def check_session(web: str, person: Person) -> None:
     again = await person.session("refresh")
     check("reusing an old cookie signs that login out", again.status_code == 401)
     await person.log_in()
+
+
+async def check_guessing(web: str, run_id: str) -> None:
+    """Ten wrong passwords, then no more. For an email nobody has, so no account is affected."""
+    guess = {"email": f"live-check-{run_id}-nobody@example.com", "password": "a wrong guess"}
+    async with httpx2.AsyncClient(base_url=web, timeout=90) as http:
+
+        async def try_once(**headers: str) -> int:
+            response = await http.post("/session/login", json=guess, headers=OUR_HEADER | headers)
+            return response.status_code
+
+        tries = [await try_once() for _ in range(11)]
+        check("ten wrong passwords, then a wait", tries == [401] * 10 + [429], str(tries[-2:]))
+        fake = {name: "203.0.113.9" for name in ("x-real-ip", "x-forwarded-for", "x-visitor-ip")}
+        check("a made-up address gives no new tries", await try_once(**fake) == 429)
 
 
 async def next_change(socket, topic: str, timeout: float) -> dict | None:
@@ -148,6 +166,7 @@ async def run(web: str, api: str) -> None:
             await person.sign_up()
         check("sign up", True)
         await check_session(web, planner)
+        await check_guessing(web, run_id)
         await helper.log_in()
         workspace = await planner.api("POST", "/workspaces", {"name": f"Live check {run_id}"})
         team = await planner.api("POST", f"/workspaces/{workspace['id']}/teams", {"name": "Crew"})

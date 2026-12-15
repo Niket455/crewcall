@@ -7,6 +7,7 @@ Services stay free of HTTP details, and routes don't need a try/except per call.
 class AppError(Exception):
     status_code = 400
     default_detail = "Bad request"
+    headers: dict[str, str] | None = None
 
     def __init__(self, detail: str | None = None) -> None:
         self.detail = detail or self.default_detail
@@ -35,3 +36,14 @@ class InvalidInputError(AppError):
 class ConflictError(AppError):
     status_code = 409
     default_detail = "Conflict"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+
+    def __init__(self, retry_after: int) -> None:
+        """`retry_after`: seconds until the next try is allowed."""
+        minutes = -(-retry_after // 60)  # rounded up
+        wait = "1 minute" if minutes <= 1 else f"{minutes} minutes"
+        super().__init__(f"Too many tries. Please wait {wait} and try again.")
+        self.headers = {"Retry-After": str(retry_after)}

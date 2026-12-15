@@ -94,7 +94,10 @@ def test_production_refuses_the_dev_secret() -> None:
     with pytest.raises(ValueError, match="INTERNAL_SECRET"):
         Settings(app_env="prod", jwt_secret=real, internal_secret="too-short")
     url = "postgresql://u:p@db.example.com:5432/postgres"
-    Settings(app_env="prod", jwt_secret=real, internal_secret="y" * 40, database_url=url)  # fine
+    secrets = {"jwt_secret": real, "internal_secret": "y" * 40}
+    with pytest.raises(ValueError, match="WEB_PROXY_SECRET"):
+        Settings(app_env="prod", **secrets, database_url=url)
+    Settings(app_env="prod", **secrets, web_proxy_secret="z" * 40, database_url=url)  # fine
 
 
 def test_empty_secret_in_dev_falls_back_to_dev_secret() -> None:

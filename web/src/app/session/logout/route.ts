@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const token = await readRefreshToken();
   if (token) {
     // Best effort: even if the API is unreachable, the cookie is gone from this browser.
-    await backendPost("/auth/logout", { refresh_token: token }).catch(() => undefined);
+    await backendPost(request, "/auth/logout", { refresh_token: token }).catch(() => undefined);
   }
   await clearRefreshToken();
   return new Response(null, { status: 204 });

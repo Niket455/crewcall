@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Only good enough for a laptop. Production refuses to start with it (see below).
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me-0123456789"
 DEV_INTERNAL_SECRET = "dev-only-internal-secret-change-me-0123456789"
+DEV_WEB_PROXY_SECRET = "dev-only-web-proxy-secret-change-me-0123456789"
 DEV_DATABASE_URL = "postgresql://crewcall:crewcall@localhost:5432/crewcall"
 
 
@@ -47,6 +48,10 @@ class Settings(BaseSettings):
     # Shared secret for /internal/* (pg_cron sends it in the X-Internal-Secret header).
     internal_secret: str = DEV_INTERNAL_SECRET
 
+    # Shared with the website's server (same name there). Only a request that carries it may say
+    # which visitor it is for; see Visitor in app/api/deps.py.
+    web_proxy_secret: str = DEV_WEB_PROXY_SECRET
+
     # Password for the dev/demo seed accounts (scripts/seed_dev.py). Never used by the app.
     seed_password: str = ""
 
@@ -57,11 +62,14 @@ class Settings(BaseSettings):
             self.jwt_secret = DEV_JWT_SECRET
         if not self.internal_secret.strip():
             self.internal_secret = DEV_INTERNAL_SECRET
+        if not self.web_proxy_secret.strip():
+            self.web_proxy_secret = DEV_WEB_PROXY_SECRET
         if self.app_env in ("dev", "test"):
             return self
         for name, value, dev_value in (
             ("JWT_SECRET", self.jwt_secret, DEV_JWT_SECRET),
             ("INTERNAL_SECRET", self.internal_secret, DEV_INTERNAL_SECRET),
+            ("WEB_PROXY_SECRET", self.web_proxy_secret, DEV_WEB_PROXY_SECRET),
         ):
             if value == dev_value or len(value) < 32:
                 raise ValueError(f"Set {name} to a random string of 32+ characters in production.")

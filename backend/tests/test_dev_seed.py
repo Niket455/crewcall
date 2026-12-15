@@ -113,6 +113,7 @@ def test_cli_refuses_production(monkeypatch: pytest.MonkeyPatch):
         app_env="prod",
         jwt_secret="x" * 40,
         internal_secret="y" * 40,
+        web_proxy_secret="z" * 40,
         database_url="postgresql://u:p@db.example.com:5432/postgres",
         seed_password=PASSWORD,
     )

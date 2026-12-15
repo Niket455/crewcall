@@ -26,6 +26,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app import rate_limit
 from app.config import get_settings, to_sqlalchemy_url
 from app.db import get_session
 from app.main import app
@@ -78,6 +79,13 @@ def alembic_config(test_db_url: str) -> Config:
     cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
     cfg.set_main_option("sqlalchemy.url", test_db_url)
     return cfg
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> None:
+    """The counts live in memory, so without this one test's logins would block the next one's."""
+    for limiter in rate_limit.ALL_LIMITERS:
+        limiter.clear()
 
 
 @dataclass

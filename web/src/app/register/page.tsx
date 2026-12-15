@@ -7,9 +7,8 @@ import { useEffect, useState } from "react";
 import { AuthCard } from "@/components/auth-card";
 import { FormError, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { apiError, ApiError } from "@/lib/auth/session";
+import { ApiError, register } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/next-url";
 
 export default function RegisterPage() {
@@ -30,10 +29,7 @@ export default function RegisterPage() {
     setError(null);
     setPending(true);
     try {
-      const { response } = await api.POST("/auth/register", {
-        body: { full_name: String(form.get("full_name")), email, password },
-      });
-      if (!response.ok) throw await apiError(response);
+      await register({ full_name: String(form.get("full_name")), email, password });
       await auth.signIn(email, password); // straight in: no second form to fill
       router.replace(safeNextPath(window.location.search));
     } catch (err) {

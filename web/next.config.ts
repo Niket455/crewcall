@@ -10,6 +10,11 @@ if (process.env.VERCEL && !process.env.API_URL) {
   throw new Error("Set API_URL (https://<api host>, no slash at the end) in Vercel, then redeploy.");
 }
 
+// Without it the API can't tell visitors apart, and they would share one login limit.
+if (process.env.VERCEL && !process.env.WEB_PROXY_SECRET) {
+  throw new Error("Set WEB_PROXY_SECRET in Vercel to the same value as in Render, then redeploy.");
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,

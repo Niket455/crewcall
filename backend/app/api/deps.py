@@ -1,11 +1,14 @@
 """Shared FastAPI dependencies. Use the Annotated aliases in route signatures."""
 
+import ipaddress
+import secrets
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db import get_session
 from app.models import User
 from app.security import InvalidTokenError, decode_access_token
@@ -42,3 +45,30 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_visitor(
+    x_web_secret: Annotated[str | None, Header(include_in_schema=False)] = None,
+    x_visitor_ip: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> str:
+    """Who to count tries against (app/rate_limit.py): the visitor's address, if our own website
+    vouches for it with the shared secret.
+
+    Never X-Forwarded-For: Render passes on what the caller wrote there, so anyone could get fresh
+    tries by making up a new address. Everyone who calls the API directly shares one count.
+    """
+    direct = "direct"
+    expected = get_settings().web_proxy_secret
+    if x_web_secret is None or not secrets.compare_digest(x_web_secret.encode(), expected.encode()):
+        return direct
+    try:
+        address = ipaddress.ip_address(x_visitor_ip or "")
+    except ValueError:
+        return direct
+    if address.version == 6:
+        # One home or phone gets a whole /64 and can switch addresses inside it at will.
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return str(address)
+
+
+Visitor = Annotated[str, Depends(get_visitor)]

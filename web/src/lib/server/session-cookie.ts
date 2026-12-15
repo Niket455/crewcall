@@ -38,11 +38,29 @@ export async function clearRefreshToken(): Promise<void> {
   (await cookies()).set(REFRESH_COOKIE, "", { path: "/session", maxAge: 0 });
 }
 
-/** POST JSON to FastAPI from the server. */
-export async function backendPost(path: string, body: unknown): Promise<Response> {
+// Same value as the API's setting of that name; this one is its development default.
+const WEB_PROXY_SECRET =
+  process.env.WEB_PROXY_SECRET || "dev-only-web-proxy-secret-change-me-0123456789";
+
+/**
+ * Tells FastAPI which visitor a request is for, so it can limit logins and sign-ups per visitor.
+ * It believes the address only because of the secret. Vercel sets x-real-ip itself and drops
+ * whatever the visitor sent under that name.
+ */
+function visitorHeaders(request: Request): Record<string, string> {
+  const ip = request.headers.get("x-real-ip");
+  return ip ? { "X-Web-Secret": WEB_PROXY_SECRET, "X-Visitor-IP": ip } : {};
+}
+
+/** POST JSON to FastAPI from the server, on behalf of the visitor who sent `request`. */
+export async function backendPost(
+  request: Request,
+  path: string,
+  body: unknown,
+): Promise<Response> {
   return fetch(`${API_URL}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...visitorHeaders(request) },
     body: JSON.stringify(body),
     cache: "no-store",
   });

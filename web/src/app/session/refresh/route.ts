@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const token = await readRefreshToken();
   if (!token) return Response.json({ detail: "Not signed in" }, { status: 401 });
 
-  const response = await backendPost("/auth/refresh", { refresh_token: token });
+  const response = await backendPost(request, "/auth/refresh", { refresh_token: token });
   if (!response.ok) {
     if (response.status === 401) await clearRefreshToken(); // expired, revoked or reused
     return passThrough(response);

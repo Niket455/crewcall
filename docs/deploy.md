@@ -28,7 +28,8 @@ address from the one before. Button names change now and then; the goal of each 
 
 1. Sign in with GitHub and give Render access to this repository only.
 2. **New > Blueprint**, choose the repository. Render reads `render.yaml`.
-3. When asked for `DATABASE_URL`, paste the string from step 1. Render makes up the other secrets.
+3. When asked for `DATABASE_URL`, paste the string from step 1. For `WEB_PROXY_SECRET`, make up a
+   random string of 32+ characters and keep it for step 3 below. Render makes up the other secrets.
 4. Wait for "Live", then open `https://<your service>.onrender.com/health`. It should say
    `{"status":"ok","env":"prod"}`. Note the host name: Render adds letters if the name was taken.
 
@@ -38,14 +39,15 @@ Keep this the **only** free service in the Render workspace. Staying awake takes
 ## 3. Vercel: the web app
 
 1. Sign in with GitHub (Hobby plan) and import this repository. Set **Root Directory** to `web`.
-2. Add both variables **before the first build**, because they are baked in:
+2. Add all three variables **before the first build**:
 
    | Name | Value |
    |---|---|
    | `API_URL` | `https://<render host>` (no slash at the end) |
    | `NEXT_PUBLIC_WS_URL` | `wss://<render host>/ws` |
+   | `WEB_PROXY_SECRET` | the same value as in Render |
 
-3. Deploy. After changing either value, redeploy: a restart isn't enough.
+3. Deploy. After changing any of them, redeploy: a restart isn't enough.
 
 ## 4. Supabase again: the clock
 
@@ -88,4 +90,6 @@ It deletes their workspace and prints the SQL that removes the two accounts.
 | Web app loads, but every action fails | `API_URL` is wrong or ends with a slash; fix it and redeploy |
 | Works, but changes take a minute to show | `NEXT_PUBLIC_WS_URL` was missing at build time |
 | First visit takes about a minute | Render was asleep: check that the cron job is running |
+| "Set WEB_PROXY_SECRET..." | It is missing in Render or Vercel |
+| "Too many tries" for everyone at once | `WEB_PROXY_SECRET` differs between Render and Vercel |
 | Cron answers 401 | The Vault secret differs from `INTERNAL_SECRET` |

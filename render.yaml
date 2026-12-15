@@ -27,5 +27,7 @@ services:
         generateValue: true
       - key: INTERNAL_SECRET # copy it to Supabase Vault for the cron job
         generateValue: true
+      - key: WEB_PROXY_SECRET # the same value goes into Vercel; see docs/deploy.md
+        sync: false
       - key: DATABASE_URL # Supabase session pooler, port 5432. Asked for once, never in git.
         sync: false

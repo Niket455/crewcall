@@ -9,7 +9,11 @@ POOLER = "postgresql://postgres.ref:pw@aws-1-ap-southeast-1.pooler.supabase.com:
 
 def prod(database_url: str) -> Settings:
     return Settings(
-        app_env="prod", jwt_secret="x" * 40, internal_secret="y" * 40, database_url=database_url
+        app_env="prod",
+        jwt_secret="x" * 40,
+        internal_secret="y" * 40,
+        web_proxy_secret="z" * 40,
+        database_url=database_url,
     )
 
 

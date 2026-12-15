@@ -53,7 +53,9 @@ app.include_router(ws.router)
 @app.exception_handler(AppError)
 async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
     # Same {"detail": ...} shape FastAPI uses for HTTPException, so clients handle one format.
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    return JSONResponse(
+        status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
+    )
 
 
 @app.get("/health")
