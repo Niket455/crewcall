@@ -27,6 +27,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/auth-provider", () => ({
   useAuth: () => ({ status: "signed-in", user: { id: "u-me" }, signOut: vi.fn() }),
+  useIsDemo: () => false,
 }));
 
 const json = (body: unknown, status = 200) =>

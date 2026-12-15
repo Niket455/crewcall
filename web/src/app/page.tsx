@@ -11,8 +11,8 @@ import { JoinTeamForm } from "@/components/teams/join-team-form";
 import { PendingRequest, TeamLink } from "@/components/teams/team-list";
 import { Button } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
-import { useAuth } from "@/lib/auth/auth-provider";
-import { useMyTeams, useWorkspaces } from "@/lib/queries/teams";
+import { useAuth, useIsDemo } from "@/lib/auth/auth-provider";
+import { useMyTeams, useWorkspaces, type Workspace } from "@/lib/queries/teams";
 
 export default function HomePage() {
   return (
@@ -24,9 +24,9 @@ export default function HomePage() {
 
 function Home() {
   const auth = useAuth();
+  const isDemo = useIsDemo();
   const teams = useMyTeams();
   const workspaces = useWorkspaces();
-  const [showCreate, setShowCreate] = useState(false);
 
   if (auth.status !== "signed-in") return null;
   const error = blockingError(teams);
@@ -39,17 +39,6 @@ function Home() {
   const approved = teams.data.filter((t) => t.status === "approved");
   const pending = teams.data.filter((t) => t.status === "pending");
   const isNew = approved.length === 0 && pending.length === 0;
-
-  const createSection = (
-    <Section
-      title="Set up a team"
-      description="For planners: make a team, then invite your people."
-    >
-      <Panel>
-        <CreateTeamForm ownedWorkspaces={owned} />
-      </Panel>
-    </Section>
-  );
 
   return (
     <>
@@ -86,6 +75,26 @@ function Home() {
         </Section>
       )}
 
+      {!isDemo && <JoinOrCreate isNew={isNew} owned={owned} />}
+    </>
+  );
+}
+
+/** Getting into a team, or starting one. */
+function JoinOrCreate({ isNew, owned }: { isNew: boolean; owned: Workspace[] }) {
+  const [showCreate, setShowCreate] = useState(false);
+  const createSection = (
+    <Section
+      title="Set up a team"
+      description="For planners: make a team, then invite your people."
+    >
+      <Panel>
+        <CreateTeamForm ownedWorkspaces={owned} />
+      </Panel>
+    </Section>
+  );
+  return (
+    <>
       <Section
         title="Join a team"
         description={isNew ? "Got a code from your planner? Type it here." : undefined}

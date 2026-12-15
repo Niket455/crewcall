@@ -20,6 +20,10 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+class DemoIn(BaseModel):
+    role: Literal["planner", "helper"]
+
+
 class RefreshIn(BaseModel):
     refresh_token: str = Field(max_length=200)
 
@@ -38,3 +42,4 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     created_at: datetime
+    is_demo: bool = Field(description="A shared demo account: most changes are refused")

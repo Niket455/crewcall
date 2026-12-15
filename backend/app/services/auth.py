@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.demo import is_demo_email
+from app.errors import InvalidInputError
 from app.models import RefreshToken, User
 from app.schemas.auth import RegisterIn, TokenPair
 from app.security import (
@@ -28,7 +30,7 @@ PASSWORD_WORKERS = 2
 _password_workers = ThreadPoolExecutor(PASSWORD_WORKERS, thread_name_prefix="password")
 
 
-async def _in_password_worker[T](work: Callable[..., T], *args: object) -> T:
+async def in_password_worker[T](work: Callable[..., T], *args: object) -> T:
     return await asyncio.get_running_loop().run_in_executor(_password_workers, work, *args)
 
 
@@ -45,7 +47,9 @@ class InvalidRefreshTokenError(Exception):
 
 
 async def register_user(session: AsyncSession, data: RegisterIn) -> User:
-    password_hash = await _in_password_worker(hash_password, data.password)
+    if is_demo_email(data.email):
+        raise InvalidInputError("Please use your own email address")
+    password_hash = await in_password_worker(hash_password, data.password)
     user = User(email=data.email, password_hash=password_hash, full_name=data.full_name)
     session.add(user)
     try:
@@ -68,7 +72,7 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
     # would hold the whole pool while they wait for a password worker, and block everyone else.
     await session.commit()
     # Verify even when the user doesn't exist (against a dummy hash) so timing doesn't leak it.
-    ok = await _in_password_worker(verify_password, password, user.password_hash if user else None)
+    ok = await in_password_worker(verify_password, password, user.password_hash if user else None)
     if user is None or not ok or not user.is_active:
         raise InvalidCredentialsError
     return user

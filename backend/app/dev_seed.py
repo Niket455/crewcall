@@ -10,6 +10,9 @@ done, late, at-risk, stuck and unassigned tasks. A few event-wide tasks are time
 
 Seed users have emails @seed.example.com; `reset` removes only those users and the workspaces
 they own. CLI: scripts/seed_dev.py.
+
+The public demo (app/services/demo.py) builds the same wedding with its own people, so a change to
+the wedding's tasks or texts here shows up there too.
 """
 
 import uuid
@@ -43,6 +46,9 @@ PEOPLE = {
     "lakshmi": "Lakshmi Iyer",
     "neha": "Neha Gupta",  # asked to join the Wedding Crew, still waiting
 }
+
+WEDDING_HELPERS = ["mohan", "sunita", "raju", "kavita", "deepak"]
+WEDDING_PEOPLE = {k: PEOPLE[k] for k in ("priya", "arjun", *WEDDING_HELPERS, "neha")}
 
 # A task: (title, hours before the function starts (negative = after), est minutes, flags).
 # Flags: high / urgent (priority), stuck, late (past due, still Doing), unassigned.
@@ -322,12 +328,12 @@ def _status(due_utc: datetime | None, now: datetime, flags: str, index: int) -> 
     return TaskStatus.TODO
 
 
-class _Seeder:
-    def __init__(self, session: AsyncSession, now: datetime):
+class Seeder:
+    def __init__(self, session: AsyncSession, now: datetime, users: dict[str, User] | None = None):
         self.session = session
         self.now = now
         self.tz = ZoneInfo(TIMEZONE)
-        self.users: dict[str, User] = {}
+        self.users: dict[str, User] = users or {}
         self.result = SeedResult()
         self.task_ids: dict[str, uuid.UUID] = {}
 
@@ -404,6 +410,16 @@ class _Seeder:
             await tasks.update_task(
                 self.session, assignee or planner, created.id, {"status": status}
             )
+
+    async def wedding_team(self, workspace_id: uuid.UUID) -> None:
+        team_id = await self.team(
+            workspace_id,
+            "Wedding Crew",
+            planner="arjun",
+            helpers=WEDDING_HELPERS,
+            pending=("neha",),
+        )
+        await self.wedding(team_id, WEDDING_HELPERS)
 
     async def wedding(self, team_id: uuid.UUID, helpers: list[str]) -> None:
         planner = self.users["arjun"]
@@ -530,20 +546,13 @@ class _Seeder:
 
 async def seed(session: AsyncSession, password: str, now: datetime | None = None) -> SeedResult:
     """Build the seed world. Call `reset` first if it already exists."""
-    seeder = _Seeder(session, now or datetime.now(UTC))
+    seeder = Seeder(session, now or datetime.now(UTC))
     await seeder.people(password)
     workspace = await workspaces.create_workspace(session, seeder.users["priya"], WORKSPACE)
-    wedding_crew = await seeder.team(
-        workspace.id,
-        "Wedding Crew",
-        planner="arjun",
-        helpers=["mohan", "sunita", "raju", "kavita", "deepak"],
-        pending=("neha",),
-    )
+    await seeder.wedding_team(workspace.id)
     small_events = await seeder.team(
         workspace.id, "Small Events", planner="farah", helpers=["mohan", "imran", "lakshmi"]
     )
-    await seeder.wedding(wedding_crew, ["mohan", "sunita", "raju", "kavita", "deepak"])
     await seeder.dinner(small_events, ["mohan", "imran", "lakshmi"])
     await seeder.comments()
     return seeder.result

@@ -10,7 +10,7 @@ import { Panel, Section } from "@/components/page-shell";
 import { TeamFrame } from "@/components/teams/team-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
-import { useAuth } from "@/lib/auth/auth-provider";
+import { useAuth, useIsDemo } from "@/lib/auth/auth-provider";
 import { countdown, todayIn } from "@/lib/event-time";
 import { type EventItem, useTeamEvents } from "@/lib/queries/events";
 import { type TeamDashboard, useTeamDashboard } from "@/lib/queries/dashboard";
@@ -24,6 +24,8 @@ export function TeamEventsScreen() {
 export function TeamEvents({ team }: { team: Team }) {
   const events = useTeamEvents(team.id);
   const isPlanner = team.my_role === "planner";
+  const isDemo = useIsDemo();
+  const canAddEvents = isPlanner && !isDemo;
   // Planners only: members would get a 403, and the page stays as it was for them.
   const dashboard = useTeamDashboard(team.id, isPlanner);
   const dashboardError = blockingError(dashboard);
@@ -48,7 +50,7 @@ export function TeamEvents({ team }: { team: Team }) {
             ? "Add your first event, like a wedding, then plan its functions day by day."
             : "Your planner will add events here."}
         </p>
-        {isPlanner && newEventLink}
+        {canAddEvents && newEventLink}
       </Panel>
     );
   }
@@ -62,7 +64,7 @@ export function TeamEvents({ team }: { team: Team }) {
 
   return (
     <>
-      {isPlanner && <div className="flex justify-end">{newEventLink}</div>}
+      {canAddEvents && <div className="flex justify-end">{newEventLink}</div>}
       {isPlanner && current.length > 0 && (
         <>
           {dashboard.isPending && <p className="text-muted-foreground">Checking what needs you…</p>}

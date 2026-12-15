@@ -10,6 +10,7 @@ from fastapi import APIRouter, Response
 from fastapi import status as http_status
 
 from app.api.deps import CurrentUser, SessionDep
+from app.demo import demo_allowed
 from app.models import TaskStatus
 from app.risk import Risk
 from app.schemas.events import (
@@ -116,6 +117,7 @@ async def delete_function(
     status_code=http_status.HTTP_201_CREATED,
     tags=["tasks"],
 )
+@demo_allowed
 async def create_task(
     event_id: uuid.UUID, data: TaskCreate, user: CurrentUser, session: SessionDep
 ):
@@ -171,6 +173,7 @@ async def get_task(task_id: uuid.UUID, user: CurrentUser, session: SessionDep):
 
 
 @router.patch("/tasks/{task_id}", response_model=TaskOut, tags=["tasks"])
+@demo_allowed
 async def update_task(task_id: uuid.UUID, data: TaskUpdate, user: CurrentUser, session: SessionDep):
     """Planners may change any field; the assignee may change only `status`."""
     changes = data.model_dump(exclude_unset=True)

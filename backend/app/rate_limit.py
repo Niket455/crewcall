@@ -1,4 +1,4 @@
-"""Limits on how often someone may try to log in or sign up.
+"""Limits on how often someone may try to log in or sign up, and on what the demo may do.
 
 Counted in this process's memory: we run exactly one server process (free Render), so there is
 nothing to share, and a restart only forgets the counts. With a second server this needs a shared
@@ -71,5 +71,9 @@ wrong_passwords = Limiter(10, 15 * MINUTE)
 logins = Limiter(100, 15 * MINUTE)
 # New accounts per visitor. Room for a whole crew signing up at the venue on the same day.
 sign_ups = Limiter(30, 60 * MINUTE)
+# Taps on "Try as planner" or "Try as helper" per visitor. Each one adds a row to the database.
+demo_sign_ins = Limiter(20, 60 * MINUTE)
+# Changes by all demo visitors together (app/demo.py).
+demo_changes = Limiter(300, 60 * MINUTE)
 
-ALL_LIMITERS = (wrong_passwords, logins, sign_ups)
+ALL_LIMITERS = (wrong_passwords, logins, sign_ups, demo_sign_ins, demo_changes)

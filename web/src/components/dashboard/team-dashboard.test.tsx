@@ -9,6 +9,7 @@ import { renderWithQuery } from "@/test/render";
 import { makeTask } from "@/test/task-fixture";
 
 vi.mock("@/lib/auth/auth-provider", () => ({
+  useIsDemo: () => false,
   useAuth: () => ({
     status: "signed-in",
     user: { id: "u-me", full_name: "Tara Rao" },

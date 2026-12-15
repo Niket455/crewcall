@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
  * The refresh token lives only in this cookie:
  * - httpOnly: page JavaScript (and so an XSS bug) can never read it;
  * - SameSite=Strict: other sites can't make the browser send it, which blocks CSRF on /session/*;
- * - path=/session: it is sent only to our three session handlers, not with every page or API call.
+ * - path=/session: it is sent only to our session handlers, not with every page or API call.
  * The short-lived access token is kept in browser memory instead (see lib/auth/session.ts).
  */
 export const REFRESH_COOKIE = "cc_refresh";

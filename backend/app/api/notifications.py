@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentUser, SessionDep
+from app.demo import demo_allowed
 from app.schemas.notifications import MarkedRead, NotificationOut, UnreadCount, notification_out
 from app.services import notifications as notification_service
 
@@ -39,10 +40,12 @@ async def unread_count(user: CurrentUser, session: SessionDep):
 
 # Declared before /{notification_id}/read: not needed for routing, but keeps the "all" form first.
 @router.post("/read-all", response_model=MarkedRead)
+@demo_allowed
 async def mark_all_read(user: CurrentUser, session: SessionDep):
     return MarkedRead(marked_read=await notification_service.mark_all_read(session, user))
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)
+@demo_allowed
 async def mark_read(notification_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     return notification_out(*await notification_service.mark_read(session, user, notification_id))

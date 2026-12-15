@@ -238,7 +238,7 @@ async def test_only_a_few_passwords_are_checked_at_once() -> None:
             running -= 1
         return False
 
-    work = [auth_service._in_password_worker(slow_check, "pw", None) for _ in range(8)]
+    work = [auth_service.in_password_worker(slow_check, "pw", None) for _ in range(8)]
     assert await asyncio.gather(*work) == [False] * 8
     assert most == auth_service.PASSWORD_WORKERS
 

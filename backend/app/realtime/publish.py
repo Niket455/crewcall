@@ -21,6 +21,10 @@ CHANNEL = "crewcall_changes"
 # NOTIFY payloads must stay under 8000 bytes. 100 ids are about 3900.
 USERS_PER_SIGNAL = 100
 
+# session.info[SILENT] = True: announce nothing. For a big rebuild that takes hundreds of steps and
+# then announces its result once.
+SILENT = "silent"
+
 
 def build_signals(
     change: Change, team: TeamAudience, user_ids: Iterable[uuid.UUID | None]
@@ -52,6 +56,8 @@ async def publish(
     """
     if team is not TeamAudience.NOBODY and team_id is None:
         raise ValueError("a team audience needs a team_id")
+    if session.info.get(SILENT):
+        return
     change = Change(topic=topic, team_id=team_id, event_id=event_id, task_id=task_id)
     for signal in build_signals(change, team, user_ids):
         await _notify(session, signal.model_dump_json(exclude_none=True))

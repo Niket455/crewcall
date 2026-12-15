@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { POST as tryDemo } from "./demo/route";
 import { POST as logIn } from "./login/route";
 import { POST as register } from "./register/route";
 
@@ -28,6 +29,7 @@ const sentHeaders = () => new Headers(fetchMock.mock.calls[0][1]?.headers);
 
 describe.each([
   ["login", logIn],
+  ["demo", tryDemo],
   ["register", register],
 ])("/session/%s", (path, handler) => {
   it("tells the API which visitor it is for, and proves it may", async () => {

@@ -2,8 +2,9 @@ from fastapi import APIRouter, HTTPException, Response, status
 
 from app import rate_limit
 from app.api.deps import CurrentUser, SessionDep, Visitor
-from app.schemas.auth import LoginIn, RefreshIn, RegisterIn, TokenPair, UserOut
+from app.schemas.auth import DemoIn, LoginIn, RefreshIn, RegisterIn, TokenPair, UserOut
 from app.services import auth as auth_service
+from app.services import demo as demo_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -29,6 +30,13 @@ async def login(data: LoginIn, session: SessionDep, visitor: Visitor):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password") from None
     rate_limit.wrong_passwords.forget(account)
     return await auth_service.issue_tokens(session, user)
+
+
+@router.post("/demo", response_model=TokenPair)
+async def demo(data: DemoIn, session: SessionDep, visitor: Visitor):
+    """Try the app as one of the demo's two people, without an account."""
+    rate_limit.demo_sign_ins.take(visitor)
+    return await demo_service.sign_in(session, data.role)
 
 
 @router.post("/refresh", response_model=TokenPair)

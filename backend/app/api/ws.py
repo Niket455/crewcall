@@ -26,7 +26,14 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.db import get_sessionmaker
 from app.models import User
-from app.realtime.hub import CloseCode, Connection, Hub, RefusedError
+from app.realtime.hub import (
+    MAX_SOCKETS_PER_DEMO_USER,
+    MAX_SOCKETS_PER_USER,
+    CloseCode,
+    Connection,
+    Hub,
+    RefusedError,
+)
 from app.security import AccessToken, InvalidTokenError, read_access_token
 
 router = APIRouter()
@@ -49,8 +56,9 @@ async def live_updates(websocket: WebSocket) -> None:
     hub: Hub = websocket.app.state.hub
     await websocket.accept()
     try:
-        token = await _log_in(websocket)
-        connection = hub.connect(token.user_id)
+        token, user = await _log_in(websocket)
+        limit = MAX_SOCKETS_PER_DEMO_USER if user.is_demo else MAX_SOCKETS_PER_USER
+        connection = hub.connect(user.id, limit)
     except RefusedError as refused:
         await _close(websocket, refused.code)
         return
@@ -65,7 +73,7 @@ async def live_updates(websocket: WebSocket) -> None:
         await _close(websocket, code)
 
 
-async def _log_in(websocket: WebSocket) -> AccessToken:
+async def _log_in(websocket: WebSocket) -> tuple[AccessToken, User]:
     try:
         async with asyncio.timeout(AUTH_TIMEOUT):
             message = AuthMessage.model_validate_json(await websocket.receive_text())
@@ -80,7 +88,7 @@ async def _log_in(websocket: WebSocket) -> AccessToken:
         user = await session.get(User, token.user_id)
     if user is None or not user.is_active:
         raise RefusedError(CloseCode.UNAUTHENTICATED)
-    return token
+    return token, user
 
 
 async def _serve(

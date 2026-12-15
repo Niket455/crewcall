@@ -2,6 +2,7 @@ from sqlalchemy import CheckConstraint, String, text
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db import Base
+from app.demo import is_demo_email
 from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
 
 
@@ -22,6 +23,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     @validates("email")
     def _normalize_email(self, _key: str, value: str) -> str:
         return value.strip().lower()
+
+    @property
+    def is_demo(self) -> bool:
+        """One of the public demo's shared accounts, which may change very little (app/demo.py)."""
+        return is_demo_email(self.email)
 
     def __repr__(self) -> str:
         return f"<User {self.id} {self.email}>"

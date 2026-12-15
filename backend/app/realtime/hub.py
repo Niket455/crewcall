@@ -10,6 +10,8 @@ from enum import IntEnum
 
 # A phone, a laptop and a few tabs. Stops one account from using up the server's sockets.
 MAX_SOCKETS_PER_USER = 10
+# Everyone trying the demo shares two accounts.
+MAX_SOCKETS_PER_DEMO_USER = 50
 
 # Messages waiting for a slow client. When full the socket is closed: the client reconnects and
 # refetches everything, which is cheaper than keeping an endless backlog in memory.
@@ -62,10 +64,10 @@ class Hub:
     def user_ids(self) -> set[uuid.UUID]:
         return set(self._by_user)
 
-    def connect(self, user_id: uuid.UUID) -> Connection:
+    def connect(self, user_id: uuid.UUID, limit: int = MAX_SOCKETS_PER_USER) -> Connection:
         if not self._live:
             raise RefusedError(CloseCode.TRY_LATER)
-        if len(self._by_user.get(user_id, ())) >= MAX_SOCKETS_PER_USER:
+        if len(self._by_user.get(user_id, ())) >= limit:
             raise RefusedError(CloseCode.TOO_MANY)
         connection = Connection(user_id)
         self._by_user.setdefault(user_id, set()).add(connection)

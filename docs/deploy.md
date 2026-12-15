@@ -54,9 +54,11 @@ Keep this the **only** free service in the Render workspace. Staying awake takes
 1. In Render, open the service's Environment page and copy `INTERNAL_SECRET`.
 2. In Supabase's **Vault**, add a secret named exactly `internal_secret` with that value. (The SQL
    editor works too, but it can keep what you typed.)
-3. Open `infra/supabase/cron.sql`, replace `<your-api>` with your Render host name, and run it in
+3. Open `infra/supabase/cron.sql`, replace both `<your-api>` with your Render host name, and run it in
    the SQL editor. Don't commit the edited copy.
-4. After two minutes, run the "Check it" queries at the bottom of that file. Expect `200`.
+4. The demo behind "Try as planner" appears at the job's first run, up to 6 hours later. To build it
+   now, run the `select net.http_post(...)` part of step 4 in that file once by itself.
+5. After two minutes, run the "Check it" queries at the bottom of that file. Expect `200`.
 
 ## 5. Check it
 
@@ -92,4 +94,5 @@ It deletes their workspace and prints the SQL that removes the two accounts.
 | First visit takes about a minute | Render was asleep: check that the cron job is running |
 | "Set WEB_PROXY_SECRET..." | It is missing in Render or Vercel |
 | "Too many tries" for everyone at once | `WEB_PROXY_SECRET` differs between Render and Vercel |
+| "The demo isn't ready yet" | The `crewcall-demo` job hasn't run, or its call failed |
 | Cron answers 401 | The Vault secret differs from `INTERNAL_SECRET` |

@@ -19,13 +19,14 @@ import { TaskBoard } from "@/components/tasks/task-board";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
-import { useAuth } from "@/lib/auth/auth-provider";
+import { useAuth, useIsDemo } from "@/lib/auth/auth-provider";
 import { ApiError } from "@/lib/auth/session";
 import { countdown, dateRangeLabel, timezoneName, todayIn } from "@/lib/event-time";
 import { useEvent, useFunctions } from "@/lib/queries/events";
 import { useTeam } from "@/lib/queries/teams";
 import { canManageTasks } from "@/lib/task-permissions";
 import { useUrlParam } from "@/lib/use-url-param";
+import { DEMO_RESTARTED } from "@/lib/words";
 
 type View = "plan" | "tasks";
 
@@ -43,6 +44,7 @@ function EventView({ eventId }: { eventId: string }) {
   const functions = useFunctions(eventId);
   const team = useTeam(event.data?.team_id ?? "");
   const auth = useAuth();
+  const isDemo = useIsDemo();
   const viewParam = useUrlParam("view");
   const [editing, setEditing] = useState(false);
 
@@ -53,9 +55,11 @@ function EventView({ eventId }: { eventId: string }) {
       <Narrow>
         <Panel className="flex flex-col items-start gap-4">
           <p className="text-lg">
-            {missing
-              ? "This event doesn't exist, or you're not in its team."
-              : errorText(eventError)}
+            {!missing
+              ? errorText(eventError)
+              : isDemo
+                ? DEMO_RESTARTED
+                : "This event doesn't exist, or you're not in its team."}
           </p>
           <Link href="/" className={buttonVariants()}>
             Go to my teams
@@ -69,18 +73,19 @@ function EventView({ eventId }: { eventId: string }) {
   if (!event.data || !functions.data || !team.data) return <FullPageLoading />;
 
   const e = event.data;
-  const canEdit = canManageTasks(team.data);
+  const isPlanner = canManageTasks(team.data);
+  const canEdit = isPlanner && !isDemo; // the event and its functions; tasks have their own rules
   const userId = auth.status === "signed-in" ? auth.user.id : "";
   // Members come to do their tasks; planners usually come to plan.
   const view: View =
     viewParam.value === "plan" || viewParam.value === "tasks"
       ? viewParam.value
-      : canEdit
+      : isPlanner
         ? "plan"
         : "tasks";
   const tabs = [
     { view: "plan", label: "Plan", icon: CalendarDaysIcon },
-    { view: "tasks", label: canEdit ? "Tasks" : "My tasks", icon: ListChecksIcon },
+    { view: "tasks", label: isPlanner ? "Tasks" : "My tasks", icon: ListChecksIcon },
   ] as const;
 
   return (

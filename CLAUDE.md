@@ -227,56 +227,73 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
   it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
   versioning, eval suite) for Niket's approval before code.
-- **Phase 7 (deploy): in progress** (approved by Niket 2026-12-15, before Phase 5).
-  One commit per slice; commit/push only when asked.
-  - Slices: 1 ready for hosting (done), 2 first deploy with the link not shared (Niket follows
-    `docs/deploy.md`; add a live-check script; fix what breaks), 3 rate limits, 4 demo, 5 go
-    public (full live tests, README link and screenshots, demo video script).
-  - Slice 1 done: `render.yaml`, `web/vercel.json` (sin1), `docs/deploy.md`, cron history cleanup
-    in `cron.sql`. Pool is a hard 5 (`DB_POOL_SIZE`) + 1 listener, because Supabase's free session
+- **Phase 7 (deploy): in progress** (approved by Niket 2026-12-15, before Phase 5). Slices 1-3 are
+  done, pushed and live; **next is slice 4 (demo)**. One commit per slice; commit/push only when
+  asked. Every push to `main` goes live by itself: Vercel at once, Render after CI (~3 min).
+  - Live: web `https://crewcall-omega.vercel.app`, API `https://crewcall-api-wjbf.onrender.com`,
+    Supabase Postgres 17.12 (project ref `gwjnzaetkobelfajzark`), two pg_cron jobs (scan every
+    minute, history cleanup). The live database has no users. The link isn't shared until slice 5.
+  - Slices: 1 ready for hosting, 2 first deploy, 3 rate limits, 4 demo, 5 go public (full live
+    tests, README link and screenshots, demo video script).
+  - Decisions: everything in Singapore; never add a payment card; sign-up stays open, with a
+    "don't enter real client data" note; the GitHub repo goes public in slice 5
+    after a scan of the whole history for secrets; Vercel may train on Hobby content, accepted for
+    that reason.
+  - Slice 1: `render.yaml`, `web/vercel.json` (sin1), `docs/deploy.md`, cron history cleanup in
+    `cron.sql`. Pool is a hard 5 (`DB_POOL_SIZE`) + 1 listener, because Supabase's free session
     pooler allows 15 and two servers overlap during a deploy; always one uvicorn worker. Argon2
     runs in its own 2 threads (64 MB each, 512 MB server) and login gives its DB connection back
-    first. Prod config refuses the dev DB and port 6543, adds `sslmode=require`, and its errors
-    hide the values. A Vercel build without `API_URL` fails. Rehearse a prod start on Windows with
+    first. Prod config refuses dev secrets, the dev DB, port 6543 and a `DATABASE_URL` without
+    exactly one `@`, adds `sslmode=require`, and its errors hide the values. A Vercel build without
+    `API_URL` or `WEB_PROXY_SECRET` fails. Rehearse a prod start on Windows with
     `uvicorn ... --loop asyncio:SelectorEventLoop` on a scratch database.
-  - Decisions: everything in Singapore; never add a payment card; sign-up stays open, with a
-    "don't enter real client data" note; the GitHub repo goes public in slice 5 after a scan of
-    the whole history for secrets; Vercel may train on Hobby content, accepted for that reason.
-  - Slice 3 (rate limits): `app/rate_limit.py` (in memory, one process): 10 wrong passwords per
-    visitor+account and 100 logins per visitor in 15 min, 30 sign-ups per visitor per hour; 429 with
-    `Retry-After`. `Visitor` in `api/deps.py` believes an address only with `WEB_PROXY_SECRET`
-    (required in prod on both sides; same value in Render and Vercel), else everyone is "direct" and
-    shares one count. Never use X-Forwarded-For: Render passes on fakes. Sign-up therefore goes
-    through `/session/register`, not `/api`. IPv6 counts per /64. Slice 4's demo buttons need a
-    limiter too: add it to `ALL_LIMITERS` so tests reset it.
-  - Slice 4 plan: one shared demo, rebuilt every night by pg_cron through a secret-protected
-    endpoint (the seed's dates go stale otherwise). Login page gets "Try as planner" / "Try as
-    helper"; the password stays on the server. Demo accounts can create and edit tasks, change
-    status and comment, but not delete or rename teams/events, change roles, remove people, rotate
-    join codes or log out everywhere. `seed_dev.py` keeps refusing prod. Never reuse the local
-    `SEED_PASSWORD` in public. Block public sign-ups on the demo email domain.
-  - Creating the accounts and entering the secrets is Niket's part, not Claude's.
-  - Slice 2 (online since 2026-12-15, link not shared): web `https://crewcall-omega.vercel.app`,
-    API `https://crewcall-api-wjbf.onrender.com`, Supabase Postgres 17.12, both cron jobs running.
-    `backend/scripts/live_check.py` passed 14 of 14 (login, refresh rotation and reuse, a live
-    change, a reminder exactly once). It makes two accounts on the live site and prints the SQL
-    that removes them: ask Niket before each run.
-  - Found live: the close code of a WebSocket never arrives through Render (clients saw 1006 after
-    20 s; the same command is fine locally, so probably their proxy). The server now says
-    `{"type":"bye","code"}` first and the web client acts on that. Confirm it once deployed. Also,
-    config refuses a `DATABASE_URL` without exactly one `@`.
-  - Still to check live: the goodbye message, a redeploy ("Reconnecting…" clears), a cold start.
-- **Local state (2026-12-15).** The untracked handbook PDF in the repo root is Niket's; never
-  commit it.
-  - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper,
-    password = `SEED_PASSWORD` in the local `.env`). Ask Niket before logging anyone out; for a
-    second person use `http://priya.localhost:3000`.
-  - Dev servers: Docker (Postgres) must be up. A uvicorn on :8000 and `next dev` on :3000 may
-    still be running from earlier sessions; check before starting (`.claude/launch.json` configs
-    "api" and "web"). Rebuild demo data any time with `python scripts/seed_dev.py --reset`
-    (from `backend/`), and run `python scripts/dev_scan_loop.py` for alerts.
+  - Slice 2: a WebSocket's close code never arrives through Render (clients saw 1006 after 20 s;
+    the same command is fine locally, so probably their proxy). So the server says
+    `{"type":"bye","code"}` first and the web client acts on that; confirmed live (0.4 s).
+  - Slice 3: `app/rate_limit.py` (in memory, one process): 10 wrong passwords per visitor+account
+    and 100 logins per visitor in 15 min, 30 sign-ups per visitor per hour; 429 with `Retry-After`.
+    `Visitor` in `api/deps.py` believes an address only with `WEB_PROXY_SECRET` (same value in
+    Render and Vercel, set by Niket), else everyone is "direct" and shares one count. Never use
+    X-Forwarded-For: Render passes on fakes. Sign-up therefore goes through `/session/register`,
+    not `/api`. IPv6 counts per /64. In Vercel the secret is set for Production only, so a preview
+    build (any other branch) would fail until it is added there too.
+  - `backend/scripts/live_check.py --web ... --api ...` tests the live site end to end in ~5 min
+    (last run: 16 of 16). It makes two accounts and prints the SQL that removes them: ask Niket
+    before each run, then delete them in the Supabase SQL editor (look with a SELECT first).
+  - Slice 4 built and tested locally (demo). `app/demo.py`: an `@demo.example.com` account
+    (`User.is_demo`, also in `/auth/me`) is refused every write unless the endpoint is marked
+    `@demo_allowed` (create/edit task, add/edit comment, mark alerts read); `tests/test_demo.py`
+    walks every endpoint, so opening a new one means editing its `ALLOWED` set too. Web:
+    `useIsDemo()` hides buttons that would fail; do the same on new screens.
+    - `POST /auth/demo` {role} signs in as Arjun (co-planner) or Mohan (helper); no password exists.
+      Limits: `demo_sign_ins` 20/h per visitor, `demo_changes` 300/h for all visitors together.
+    - `services/demo.py` `rebuild()` builds only the wedding (`Seeder` in `app/dev_seed.py`, shared
+      with the dev seed) in one transaction, then deletes the old one; people and sessions stay.
+      `session.info[SILENT]` mutes its announcements; it sends one at the end. ~2-3 s locally.
+    - Every 6 hours, not nightly (Niket agreed): after a day 33 of 108 tasks would be late.
+    - To do after the push: run step 4 of `cron.sql` in Supabase and build it once; then check
+      `took_ms` live (cron waits 120 s).
+    - Next keeps visited pages alive but hidden (Cache Components), state and typed text included.
+      Login and sign-up therefore reset themselves when left; "Log out" goes to a plain `/login`.
+  - Not checked live yet (slice 5): a signed-in browser through a redeploy ("Reconnecting…" clears),
+    waking from sleep, and clicking through the live site by hand (so far only scripts did).
+- **Working with the dashboards.** Niket allowed Claude to use Chrome (Claude in Chrome), signed in
+  to Render, Vercel, Supabase and GitHub. Passwords, secrets, codes and new accounts are Niket's
+  part. Never show or screenshot secret values: check only that a variable's name is listed.
+  For manual steps give Niket 2-3 very short steps with a ready-made command, nothing else.
+- **Local state (2026-12-15, evening).** `main` is in sync with GitHub and CI is green. Two things
+  are uncommitted: the handbook PDF in the repo root (Niket's; never commit it) and a correct
+  docstring fix in `backend/app/services/dashboard.py` ("five queries") that Claude didn't make;
+  ask Niket before committing it.
+  - Docker (Postgres) is up; no dev servers are running on :8000 or :3000. Start them from
+    `.claude/launch.json` ("api", "web"). Rebuild demo data with `python scripts/seed_dev.py
+    --reset` (from `backend/`); run `python scripts/dev_scan_loop.py` for alerts.
+  - The in-app browser is signed in on `localhost:3000` as `mohan@seed.example.com` (password =
+    `SEED_PASSWORD` in the local `.env`). Ask Niket before logging anyone out; for a second person
+    use `http://priya.localhost:3000`.
   - Waiting on Niket: whether to delete the old hand-made Slice 4/5/6 test data (listed under
-    "Local test data" above), and the product name.
+    "Local test data" above); the product name; limiting Render's GitHub access to crewcall (it
+    still covers all repos; Vercel's is already limited).
 - Decided: team members can be co-planners (role `planner`). Open: product name.
 
 ## Code conventions

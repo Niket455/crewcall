@@ -1,4 +1,4 @@
--- Run the time engine every minute from inside Supabase.
+-- Run the time engine every minute, and rebuild the public demo, from inside Supabase.
 --
 -- Apply once by hand in the Supabase SQL editor, after the API is live on Render (docs/deploy.md).
 -- Not an Alembic migration on purpose: local Docker Postgres and CI have no pg_cron or pg_net, and
@@ -40,6 +40,26 @@ select cron.schedule(
   'crewcall-cron-cleanup',
   '17 20 * * *',  -- 20:17 UTC = 1:47 am in India
   $$ delete from cron.job_run_details where end_time < now() - interval '3 days' $$
+);
+
+-- 4. The public demo: a fresh wedding every 6 hours (3:40 and 9:40 am, 3:40 and 9:40 pm in India).
+--    Its dates are relative to the moment it is built: after a whole day, a third of its tasks would
+--    be late. To build it right away, run the select between the $$ once by hand.
+select cron.schedule(
+  'crewcall-demo',
+  '10 4,10,16,22 * * *',
+  $$
+  select net.http_post(
+    url := 'https://<your-api>.onrender.com/internal/demo/rebuild',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'X-Internal-Secret',
+      (select decrypted_secret from vault.decrypted_secrets where name = 'internal_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 120000  -- about 2,000 small steps on a tenth of a CPU
+  );
+  $$
 );
 
 -- Check it:   select * from cron.job_run_details order by start_time desc limit 10;

@@ -8,6 +8,7 @@ import { FormError } from "@/components/form-field";
 import { TextArea } from "@/components/tasks/task-form";
 import { Button } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
+import { useIsDemo } from "@/lib/auth/auth-provider";
 import { whenLabel } from "@/lib/event-time";
 import {
   type TaskComment,
@@ -30,6 +31,7 @@ type Props = {
 /** The task's conversation: "Florist says 4 pm, not 3", "Need the van keys". Oldest first. */
 export function TaskComments({ taskId, team, userId, timeZone }: Props) {
   const comments = useComments(taskId);
+  const isDemo = useIsDemo();
   const error = blockingError(comments);
   const add = useAddComment(taskId);
   const [text, setText] = useState("");
@@ -60,7 +62,7 @@ export function TaskComments({ taskId, team, userId, timeZone }: Props) {
               taskId={taskId}
               timeZone={timeZone}
               canEdit={canEditComment(c, userId)}
-              canDelete={canDeleteComment(team, c, userId)}
+              canDelete={!isDemo && canDeleteComment(team, c, userId)}
               mine={c.author_id === userId}
             />
           ))}

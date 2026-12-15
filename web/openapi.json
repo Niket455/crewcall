@@ -344,6 +344,46 @@
         "title": "CommentOut",
         "type": "object"
       },
+      "DemoIn": {
+        "properties": {
+          "role": {
+            "enum": [
+              "planner",
+              "helper"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "DemoIn",
+        "type": "object"
+      },
+      "DemoRebuilt": {
+        "properties": {
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "took_ms": {
+            "title": "Took Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skipped",
+          "tasks",
+          "took_ms"
+        ],
+        "title": "DemoRebuilt",
+        "type": "object"
+      },
       "EventCreate": {
         "properties": {
           "ends_on": {
@@ -1752,13 +1792,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_demo": {
+            "description": "A shared demo account: most changes are refused",
+            "title": "Is Demo",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "email",
           "full_name",
-          "created_at"
+          "created_at",
+          "is_demo"
         ],
         "title": "UserOut",
         "type": "object"
@@ -1878,6 +1924,48 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/auth/demo": {
+      "post": {
+        "description": "Try the app as one of the demo's two people, without an account.",
+        "operationId": "demo_auth_demo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Demo",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "login_auth_login_post",
@@ -2808,6 +2896,56 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/internal/demo/rebuild": {
+      "post": {
+        "description": "Replace the public demo's wedding with a fresh one. The first call creates the demo.",
+        "operationId": "rebuild_demo_internal_demo_rebuild_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-internal-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoRebuilt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rebuild Demo",
+        "tags": [
+          "internal"
+        ]
       }
     },
     "/internal/scan": {

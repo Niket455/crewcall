@@ -39,7 +39,9 @@ export class ApiError extends Error {
   }
 }
 
-async function callSession(action: "login" | "register" | "refresh" | "logout", body?: unknown) {
+type SessionAction = "login" | "demo" | "register" | "refresh" | "logout";
+
+async function callSession(action: SessionAction, body?: unknown) {
   try {
     return await fetch(`/session/${action}`, {
       method: "POST",
@@ -94,7 +96,18 @@ export async function register(body: components["schemas"]["RegisterIn"]): Promi
 }
 
 export async function logIn(email: string, password: string): Promise<void> {
-  const response = await callSession("login", { email, password });
+  await startSession("login", { email, password });
+}
+
+export type DemoRole = components["schemas"]["DemoIn"]["role"];
+
+/** Sign in as one of the demo's two people. */
+export async function logInDemo(role: DemoRole): Promise<void> {
+  await startSession("demo", { role });
+}
+
+async function startSession(action: "login" | "demo", body: unknown): Promise<void> {
+  const response = await callSession(action, body);
   if (!response.ok) throw await apiError(response);
   const { access_token } = (await response.json()) as { access_token: string };
   setAccessToken(access_token);

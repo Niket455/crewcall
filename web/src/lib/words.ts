@@ -18,3 +18,6 @@ export const ROLE_HELP: Record<"owner" | Role, string> = {
 
 /** The "company or group" a planner works under. The API calls it a workspace. */
 export const WORKSPACE_WORD = "company";
+
+/** The demo is rebuilt under whoever is using it, so its pages can vanish at any moment. */
+export const DEMO_RESTARTED = "The demo just started over with a fresh wedding.";

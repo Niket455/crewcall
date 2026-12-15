@@ -7,7 +7,7 @@ import { TeamFrame } from "@/components/teams/team-frame";
 import { TeamSettings } from "@/components/teams/team-settings";
 import { WaitingList } from "@/components/teams/waiting-list";
 import { blockingError, errorText } from "@/lib/api/unwrap";
-import { useAuth } from "@/lib/auth/auth-provider";
+import { useAuth, useIsDemo } from "@/lib/auth/auth-provider";
 import { type Team, useMembers, useWorkspace } from "@/lib/queries/teams";
 import { canManageRequests } from "@/lib/team-permissions";
 
@@ -17,6 +17,7 @@ export function PeopleScreen() {
 
 function People({ team }: { team: Team }) {
   const auth = useAuth();
+  const isDemo = useIsDemo();
   const members = useMembers(team.id);
   const workspace = useWorkspace(team.workspace_id);
 
@@ -31,13 +32,14 @@ function People({ team }: { team: Team }) {
 
   return (
     <>
-      {planner && pending.length > 0 && <WaitingList team={team} pending={pending} />}
-      {planner && <InvitePanel team={team} />}
+      {planner && pending.length > 0 && <WaitingList team={team} pending={pending} readOnly={isDemo} />}
+      {planner && !isDemo && <InvitePanel team={team} />}
       <MemberList
         team={team}
         members={approved}
         myUserId={auth.user.id}
         ownerId={workspace.data?.owner_id}
+        readOnly={isDemo}
       />
       {team.is_owner && <TeamSettings team={team} />}
     </>

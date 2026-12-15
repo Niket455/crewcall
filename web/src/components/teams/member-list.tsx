@@ -12,9 +12,16 @@ import { type Member, type Team, useChangeRole, useRemoveMember } from "@/lib/qu
 import { memberActions, sortRoster } from "@/lib/team-permissions";
 import { ROLE_HELP, roleLabel } from "@/lib/words";
 
-type Props = { team: Team; members: Member[]; myUserId: string; ownerId: string | undefined };
+type Props = {
+  team: Team;
+  members: Member[];
+  myUserId: string;
+  ownerId: string | undefined;
+  /** No buttons, whatever the role (the demo). */
+  readOnly?: boolean;
+};
 
-export function MemberList({ team, members, myUserId, ownerId }: Props) {
+export function MemberList({ team, members, myUserId, ownerId, readOnly = false }: Props) {
   const router = useRouter();
   const remove = useRemoveMember(team.id);
   const changeRole = useChangeRole(team.id);
@@ -58,7 +65,7 @@ export function MemberList({ team, members, myUserId, ownerId }: Props) {
                 </Badge>
               </div>
 
-              {(can.canChangeRole || can.canRemove || can.canLeave) && (
+              {!readOnly && (can.canChangeRole || can.canRemove || can.canLeave) && (
                 <div className="flex flex-wrap gap-2">
                   {can.canChangeRole && (
                     <Button

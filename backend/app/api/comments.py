@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query, Response
 from fastapi import status as http_status
 
 from app.api.deps import CurrentUser, SessionDep
+from app.demo import demo_allowed
 from app.models import ActivityLog, Comment, User
 from app.schemas.comments import ActivityOut, CommentIn, CommentOut
 from app.services import activity as activity_service
@@ -54,6 +55,7 @@ def activity_out(entry: ActivityLog, actor: User | None) -> ActivityOut:
     status_code=http_status.HTTP_201_CREATED,
     tags=["comments"],
 )
+@demo_allowed
 async def add_comment(task_id: uuid.UUID, data: CommentIn, user: CurrentUser, session: SessionDep):
     return comment_out(*await comment_service.add_comment(session, user, task_id, data.body))
 
@@ -65,6 +67,7 @@ async def list_comments(task_id: uuid.UUID, user: CurrentUser, session: SessionD
 
 
 @router.patch("/comments/{comment_id}", response_model=CommentOut, tags=["comments"])
+@demo_allowed
 async def edit_comment(
     comment_id: uuid.UUID, data: CommentIn, user: CurrentUser, session: SessionDep
 ):

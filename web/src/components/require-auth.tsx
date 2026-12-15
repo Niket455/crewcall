@@ -22,9 +22,12 @@ export function RequireAuth({
 
   useEffect(() => {
     if (auth.status !== "signed-out") return;
+    // Whoever logs in next may be someone else (or a demo visitor with a new account), who can't
+    // see this page: only bring back people who were signed out without asking for it.
+    if (auth.byChoice) return router.replace("/login");
     const here = window.location.pathname + window.location.search;
     router.replace(`/${signedOutTo}?next=${encodeURIComponent(here)}`);
-  }, [auth.status, router, signedOutTo]);
+  }, [auth, router, signedOutTo]);
 
   if (auth.status === "signed-in") return children;
   if (auth.status === "offline") return <Offline onRetry={auth.retry} />;

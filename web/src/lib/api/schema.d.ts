@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo
+         * @description Try the app as one of the demo's two people, without an account.
+         */
+        post: operations["demo_auth_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -246,6 +266,26 @@ export interface paths {
         get: operations["health_health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/demo/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild Demo
+         * @description Replace the public demo's wedding with a fresh one. The first call creates the demo.
+         */
+        post: operations["rebuild_demo_internal_demo_rebuild_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -810,6 +850,23 @@ export interface components {
              */
             task_id: string;
         };
+        /** DemoIn */
+        DemoIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "planner" | "helper";
+        };
+        /** DemoRebuilt */
+        DemoRebuilt: {
+            /** Skipped */
+            skipped: boolean;
+            /** Tasks */
+            tasks: number;
+            /** Took Ms */
+            took_ms: number;
+        };
         /** EventCreate */
         EventCreate: {
             /**
@@ -1372,6 +1429,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Demo
+             * @description A shared demo account: most changes are refused
+             */
+            is_demo: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1425,6 +1487,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    demo_auth_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_auth_login_post: {
         parameters: {
             query?: never;
@@ -2006,6 +2101,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    rebuild_demo_internal_demo_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoRebuilt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

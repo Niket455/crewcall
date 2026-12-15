@@ -17,13 +17,18 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  // Next keeps this page alive, hidden, after we leave it, and shows the same one again after
+  // logging out. Effects are cleaned up on hiding: make the buttons work again for then.
+  useEffect(() => () => setPending(false), []);
+
   useEffect(() => {
     if (auth.status === "signed-in") router.replace(safeNextPath(window.location.search));
   }, [auth.status, router]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const email = String(form.get("email"));
     const password = String(form.get("password"));
     setError(null);
@@ -31,6 +36,7 @@ export default function RegisterPage() {
     try {
       await register({ full_name: String(form.get("full_name")), email, password });
       await auth.signIn(email, password); // straight in: no second form to fill
+      formElement.reset(); // don't leave the password in the hidden page
       router.replace(safeNextPath(window.location.search));
     } catch (err) {
       setError(
@@ -57,6 +63,9 @@ export default function RegisterPage() {
           minLength={8}
           maxLength={128}
         />
+        <p className="rounded-lg bg-muted p-3 text-sm">
+          This is a portfolio project. Please don&apos;t enter real client data.
+        </p>
         <FormError message={error} />
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Creating account…" : "Create account"}

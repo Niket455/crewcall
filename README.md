@@ -22,6 +22,7 @@ A complete REST API for:
 - **Comments** on tasks and an **activity log** of every change.
 - **Time engine:** a scan every minute sends reminders 24h and 2h before a deadline and when a
   task is overdue (each exactly once), and flags tasks that are at risk of running late.
+- **A public demo:** "Try as planner" and "Try as helper" on the login page, no account needed.
 - **Permissions** enforced in one place and covered by a test for each rule.
 
 ## Roadmap
@@ -61,6 +62,7 @@ backend/          FastAPI app
     models/       SQLAlchemy tables
     realtime/     live updates: publish (NOTIFY), listener (LISTEN), hub (open sockets)
     security.py   password hashing and tokens
+    demo.py       what the public demo's accounts may do
     errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
     timeutil.py   reads times without an offset in the event's timezone
     risk.py       the at-risk rule (Python for responses, SQL for filters)
@@ -72,7 +74,8 @@ backend/          FastAPI app
   pyproject.toml         ruff + pytest config
   scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current)
 web/              Next.js app
-  src/app/        pages, plus /session/* route handlers (login, register, refresh, logout)
+  src/app/        pages, plus /session/* route handlers (login, demo, register, refresh,
+                  logout)
   src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
   src/lib/auth/   session (access token in memory) and the AuthProvider
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
@@ -81,7 +84,7 @@ web/              Next.js app
 docs/deploy.md    how to put it online for $0, step by step
 render.yaml       the API's hosting settings (Render); web/vercel.json has the web app's
 docker/           Postgres init scripts (creates crewcall_test)
-infra/supabase/   cron.sql: pg_cron jobs (call /internal/scan every minute, tidy cron history)
+infra/supabase/   cron.sql: pg_cron jobs (the scan every minute, the demo every 6 hours, cleanup)
 docker-compose.yml       local Postgres
 .env.example             env vars template
 .github/workflows/ci.yml lint, migration check and tests on every push/PR
@@ -141,6 +144,12 @@ and unassigned tasks. Log in as `priya@seed.example.com` (owner, both teams),
 `@seed.example.com` users and their workspaces are ever deleted; the seed refuses to run in
 production.
 
+To try the demo buttons locally, build the demo with the API running (same wedding, own accounts):
+
+```powershell
+curl.exe -X POST http://localhost:8000/internal/demo/rebuild -H "X-Internal-Secret: dev-only-internal-secret-change-me-0123456789"
+```
+
 macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
 
 Day to day:
@@ -164,6 +173,7 @@ use the event loop psycopg's async mode needs; without it, database calls fail.
 |---|---|
 | `POST /auth/register` | Create an account (`email`, `password` 8–128 chars, `full_name`) |
 | `POST /auth/login` | Returns `access_token` (15 min) + `refresh_token` (30 days) |
+| `POST /auth/demo` | The same tokens for a demo account (`role`: `planner` or `helper`), no password |
 | `POST /auth/refresh` | Trade a refresh token for a new pair; the old one stops working |
 | `POST /auth/logout` | Revoke this device's session |
 | `POST /auth/logout-all` | Sign out on every device (needs the access token) |
@@ -454,6 +464,22 @@ Supabase (Postgres + pg_cron), Render (API) and Vercel (web), all on free plans.
 - **Bad settings stop the deploy.** In production the API refuses dev secrets, the dev database and
   the pooler port that breaks live updates, and always encrypts its database connection.
 
+### The public demo
+
+One wedding, shared by everyone who taps "Try as planner" or "Try as helper".
+
+- **Closed by default.** A demo account gets 403 for every change, except at endpoints marked
+  `@demo_allowed`: add and edit tasks (status included), add and edit comments, mark alerts read. A
+  test walks the API's own endpoint list, so a new endpoint can't open up unnoticed.
+- **No password exists.** `POST /auth/demo` opens a session directly, and nobody can sign up with an
+  `@demo.example.com` address.
+- **Rebuilt every 6 hours** (`POST /internal/demo/rebuild`, called by pg_cron). Its dates are relative
+  to the moment it is built; a once-a-day rebuild would leave a third of its tasks late by midnight.
+- **One transaction.** Visitors see the old wedding until the new one is complete, and a failure
+  keeps the old one. The people are kept, so nobody is signed out.
+- **Strangers stay out.** The demo team's join code works for nobody, so no stranger's name shows up
+  in front of every visitor.
+
 ### Limits on logins and sign-ups
 
 | What | Limit | Counted per |
@@ -461,6 +487,8 @@ Supabase (Postgres + pg_cron), Render (API) and Vercel (web), all on free plans.
 | Wrong passwords | 10 in 15 minutes | Visitor **and** account |
 | All logins | 100 in 15 minutes | Visitor |
 | New accounts | 30 in an hour | Visitor |
+| Demo sign-ins | 20 in an hour | Visitor |
+| Changes in the demo | 300 in an hour | All demo visitors together |
 
 Over a limit, the API answers 429 with a `Retry-After` header and says how long to wait.
 

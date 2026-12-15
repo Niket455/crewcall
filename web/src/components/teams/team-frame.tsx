@@ -9,7 +9,9 @@ import { PageShell, Panel } from "@/components/page-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { ApiError } from "@/lib/auth/session";
 import { blockingError, errorText } from "@/lib/api/unwrap";
+import { useIsDemo } from "@/lib/auth/auth-provider";
 import { type Team, useTeam } from "@/lib/queries/teams";
+import { DEMO_RESTARTED } from "@/lib/words";
 
 /**
  * Everything under /teams/[teamId]: back link, team name, and two big tabs. Loads the team once
@@ -33,6 +35,7 @@ function TeamFrameInner({
 }) {
   const team = useTeam(teamId);
   const pathname = usePathname();
+  const isDemo = useIsDemo();
 
   const error = blockingError(team);
   if (error) {
@@ -40,7 +43,11 @@ function TeamFrameInner({
     return (
       <Panel className="flex flex-col items-start gap-4">
         <p className="text-lg">
-          {missing ? "This team doesn't exist, or you're not in it." : errorText(error)}
+          {!missing
+            ? errorText(error)
+            : isDemo
+              ? DEMO_RESTARTED
+              : "This team doesn't exist, or you're not in it."}
         </p>
         <Link href="/" className={buttonVariants()}>
           Go to my teams

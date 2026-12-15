@@ -32,6 +32,10 @@ async def join_team(
     if row is None:
         raise NotFoundError("No team with this join code")
     team, workspace = row
+    # The demo's code is there for anyone to see. A stranger who uses it would wait forever (the
+    # demo can't let people in), with their name on show to every visitor.
+    if not user.is_demo and (await session.get(User, workspace.owner_id)).is_demo:
+        raise NotFoundError("No team with this join code")
 
     existing = await session.scalar(
         select(TeamMember).where(TeamMember.team_id == team.id, TeamMember.user_id == user.id)

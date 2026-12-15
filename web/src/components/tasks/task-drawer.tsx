@@ -23,6 +23,7 @@ import { useGoneTask } from "@/components/tasks/use-gone-task";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { errorText } from "@/lib/api/unwrap";
+import { useIsDemo } from "@/lib/auth/auth-provider";
 import { durationLabel, whenLabel } from "@/lib/event-time";
 import {
   type Task,
@@ -165,6 +166,7 @@ function TaskView({
 }) {
   const { event, team, userId } = ctx;
   const planner = canManageTasks(team);
+  const isDemo = useIsDemo();
   const update = useUpdateTask(event.id);
   const remove = useDeleteTask(event.id);
   // The task as it was when Edit was tapped, or null when not editing. The form keeps showing and
@@ -207,21 +209,23 @@ function TaskView({
             setEditing(null);
           }}
         />
-        <ConfirmButton
-          variant="destructive"
-          title={`Delete “${task.title}”?`}
-          description="The task and its comments will be gone for everyone. This can't be undone."
-          confirmLabel="Yes, delete"
-          onConfirm={async () => {
-            onDeleting();
-            await remove.mutateAsync(task.id);
-            toast(`“${task.title}” was deleted`);
-            onDeleted();
-          }}
-        >
-          <Trash2Icon aria-hidden />
-          Delete task
-        </ConfirmButton>
+        {!isDemo && (
+          <ConfirmButton
+            variant="destructive"
+            title={`Delete “${task.title}”?`}
+            description="The task and its comments will be gone for everyone. This can't be undone."
+            confirmLabel="Yes, delete"
+            onConfirm={async () => {
+              onDeleting();
+              await remove.mutateAsync(task.id);
+              toast(`“${task.title}” was deleted`);
+              onDeleted();
+            }}
+          >
+            <Trash2Icon aria-hidden />
+            Delete task
+          </ConfirmButton>
+        )}
       </>
     );
   }
