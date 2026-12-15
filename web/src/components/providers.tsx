@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/auth-provider";
+import { LiveUpdates } from "@/lib/live/live-updates";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   // One QueryClient per browser tab (useState, not a module global, so it's never shared
@@ -19,7 +20,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <LiveUpdates />
+        {children}
+      </AuthProvider>
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
+import { usePollInterval } from "@/lib/live/status";
 
 export type AppNotification = Schemas["NotificationOut"];
 export type NotificationKind = Schemas["NotificationKind"];
@@ -13,13 +14,13 @@ export const notificationKeys = {
   unread: ["notifications", "unread"] as const,
 };
 
-/** The number on the bell. Cheap on the server, so it polls every minute (until Phase 4). */
+/** The number on the bell. */
 export function useUnreadCount(enabled = true) {
   return useQuery({
     queryKey: notificationKeys.unread,
     queryFn: () => unwrap(api.GET("/notifications/unread-count")),
     select: (data) => data.unread,
-    refetchInterval: 60_000,
+    refetchInterval: usePollInterval(),
     enabled,
   });
 }
@@ -28,7 +29,7 @@ export function useNotifications() {
   return useQuery({
     queryKey: notificationKeys.list,
     queryFn: () => unwrap(api.GET("/notifications")),
-    refetchInterval: 60_000,
+    refetchInterval: usePollInterval(),
   });
 }
 

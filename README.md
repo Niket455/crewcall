@@ -76,6 +76,7 @@ web/              Next.js app
   src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
   src/lib/auth/   session (access token in memory) and the AuthProvider
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
+  src/lib/live/   the live connection, and which lists each change refreshes
   src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
 docker/           Postgres init scripts (creates crewcall_test)
 infra/supabase/   cron.sql: pg_cron job that calls /internal/scan in production
@@ -118,7 +119,9 @@ npm run dev               # -> http://localhost:3000 (the API must be running on
 ```
 
 The web app forwards `/api/*` to `API_URL` (default `http://localhost:8000`). To point it
-elsewhere, put `API_URL=...` in `web/.env.local`.
+elsewhere, put `API_URL=...` in `web/.env.local`. Live updates connect to `NEXT_PUBLIC_WS_URL`
+(default `ws://localhost:8000/ws` with `npm run dev`). A production build has no default: set it to
+`wss://<api host>/ws` **before building**, or the app only polls.
 
 **Something to click around in.** Set `SEED_PASSWORD` (8+ characters) in `.env`, then from
 `backend/`:
@@ -278,8 +281,8 @@ hides it.
 
 ## Live updates (WebSocket)
 
-**State:** the backend announces every change. The web app doesn't listen yet and still polls every
-minute.
+When a planner gives out a task, it appears on the helper's phone by itself, usually in under a
+second. If the live connection drops, the web app goes back to checking every minute.
 
 ```
 service -> announce.*() -> publish() -> Postgres NOTIFY (on commit) -> listener -> hub -> /ws sockets
@@ -328,6 +331,18 @@ Members never hear about someone else's task, not even its id. A change without 
 If the listener loses the database it closes every socket and refuses new ones until it is back,
 so an open socket always means live updates.
 
+**In the web app** (`src/lib/live/`)
+
+- One connection per tab while signed in (`connection.ts`). It reconnects after 1 s, 2 s, 4 s ...
+  30 s, and at once when the network returns or the phone wakes up. 60 s of silence counts as dead.
+- Each message marks the matching lists as stale (`refresh.ts`): those on screen refetch now, the
+  rest when next opened. Bursts are gathered for 250 ms into one request per list.
+- Refreshes wait until your own change is saved, so tapping Start then Done quickly never flickers.
+- **Polling:** every minute without a connection; every 5 minutes with one, because "at risk"
+  depends on the clock and no one writes it, so there is no message for it.
+- The browser connects to FastAPI directly (`NEXT_PUBLIC_WS_URL`), not through the `/api/*`
+  rewrite, which isn't a documented way to carry WebSockets on Vercel.
+
 ## Web app
 
 **Simple by design.** Many users are event helpers, not tech people, often on a phone at the
@@ -344,7 +359,7 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 | `/teams/[id]/people` | team | Invite link and code, let people in, roles, remove, leave; owner can rename or delete the team |
 | `/teams/[id]` | team | The team's events; planners add new ones (`/teams/[id]/events/new`). Planners also get the dashboard (below) |
 | `/events/[id]` | team | **Plan:** the event day by day, with its functions. **Tasks:** the task board (below) |
-| `/notifications` | everyone | **Alerts**: "Late", "Due soon", "Due within a day", newest first, new ones marked "New". Tapping one marks it read and opens the task. The header's "Alerts 3" link shows the unread count (checked every minute) |
+| `/notifications` | everyone | **Alerts**: "Late", "Due soon", "Due within a day", newest first, new ones marked "New". Tapping one marks it read and opens the task. The header's "Alerts 3" link shows the unread count |
 
 **Planner dashboard** (on `/teams/[id]`, planners only)
 
@@ -376,8 +391,7 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 - Same cards as the board (event name added, "Who" left out), same Undo, and a drawer with
   status, details, comments and history. Planners get a link to edit the task in its event.
 - `/tasks/mine` returns the event, team and function names with each task, so this screen is one
-  request. A status change updates My Tasks and the event board together; the list also
-  re-checks every minute until live updates arrive (Phase 4).
+  request. A status change updates My Tasks and the event board together.
 
 **How sign-in works**
 

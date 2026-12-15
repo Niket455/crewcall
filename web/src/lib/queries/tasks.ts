@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
+import { usePollInterval } from "@/lib/live/status";
 import { dashboardKeys } from "@/lib/queries/dashboard";
 
 export type Task = Schemas["TaskOut"];
@@ -34,15 +35,16 @@ export function useEventTasks(eventId: string) {
     queryKey: taskKeys.eventTasks(eventId),
     queryFn: () =>
       unwrap(api.GET("/events/{event_id}/tasks", { params: { path: { event_id: eventId } } })),
+    refetchInterval: usePollInterval(),
   });
 }
 
-/** Everything given to me, across teams. Polls every minute until real-time (Phase 4) lands. */
+/** Everything given to me, across teams. */
 export function useMyTasks(enabled = true) {
   return useQuery({
     queryKey: taskKeys.mine,
     queryFn: () => unwrap(api.GET("/tasks/mine")),
-    refetchInterval: 60_000,
+    refetchInterval: usePollInterval(),
     enabled,
   });
 }

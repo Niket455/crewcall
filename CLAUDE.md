@@ -203,10 +203,15 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     boards; `team` without `team_id` = refresh all teams and workspaces). `task`, `event` and
     `team` changes must also refresh `notificationKeys.all`: reassigning, deleting or leaving
     hides old alerts, and no `notification` message is sent for that.
-  - Slice 3: web client (one socket per tab, `NEXT_PUBLIC_WS_URL` straight to FastAPI because
-    Vercel rewrites aren't confirmed to carry WebSockets), topic -> query keys, fallback. Live:
-    poll every 5 min (at-risk moves with the clock); not live: 60 s, now also the task board.
-    Refetch all on `ready`; hold hints while a mutation is in flight.
+  - Slice 3 done (web client, `web/src/lib/live/`): `connection.ts` (`LiveConnection`, no React:
+    backoff, 4401 -> refresh token and reconnect at once, 4429 -> 5 min, 60 s silence = dead,
+    wakes on online/visible), `refresh.ts` (`staleKeys(change)` topic -> query keys; `Refresher`
+    gathers 250 ms, holds while a mutation is pending, max 5 s), `status.ts` (`usePollInterval()`:
+    60 s, or 5 min while live; use it for every polled query), `live-updates.tsx` (mounted in
+    `Providers`). `ready` refetches everything on screen. `NEXT_PUBLIC_WS_URL` is fixed at build
+    time; unset in production = polling only (set it in Phase 7). Checked in a browser as Mohan:
+    changes showed in ~0.4 s, quick taps didn't flicker, recovered from a server restart. A
+    planner's screen (board, dashboard) was not watched live yet: part of slice 4's check.
   - Slice 4: typed text survives refreshes, open task deleted/reassigned message, "Reconnecting…"
     after ~10 s, two-person browser check, docs.
 - **Phase 5 (AI layer): skipped for now** (Niket's decision, 2026-12-15). It is the project's

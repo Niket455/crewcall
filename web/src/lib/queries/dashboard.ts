@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
+import { usePollInterval } from "@/lib/live/status";
 
 export type TeamDashboard = Schemas["TeamDashboardOut"];
 export type EventSummary = Schemas["EventSummary"];
@@ -16,7 +17,7 @@ export const dashboardKeys = {
   team: (teamId: string) => ["dashboard", teamId] as const,
 };
 
-/** Polls every minute (like My Tasks), since "late" changes as the clock moves. */
+/** Also polls (like My Tasks), since "late" changes as the clock moves. */
 export function useTeamDashboard(teamId: string, enabled = true) {
   return useQuery({
     queryKey: dashboardKeys.team(teamId),
@@ -26,7 +27,7 @@ export function useTeamDashboard(teamId: string, enabled = true) {
           params: { path: { team_id: teamId } },
         }),
       ),
-    refetchInterval: 60_000,
+    refetchInterval: usePollInterval(),
     enabled,
   });
 }
