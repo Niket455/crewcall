@@ -173,13 +173,6 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     dashboard state exists) and "Small Events" (dinner in 6 days, 12 tasks); 11 users
     `<name>@seed.example.com`, password `SEED_PASSWORD` in `.env` (set locally, not in the repo).
     Refuses prod; `--reset` deletes only seed users and their workspaces.
-  - **Next: Phase 5 (AI layer).** State (2026-12-15): slices 1-6 pushed, CI green on `53407bd`;
-    slice 7 not pushed until Niket asks. Locally: 180 backend tests, 98 web tests, lint,
-    typecheck and build pass. The untracked handbook PDF in the repo root is Niket's; never
-    commit it. Start Phase 5 with a design proposal (LLM wrapper, Gemini free tier, jobs table,
-    prompt versioning, eval suite) for Niket's approval before code.
-    - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper).
-      Ask Niket before logging anyone out.
   - Local test data (dev DB only): owner `asha.web-test@example.com`, planner
     `ravi.web-test@example.com` (passwords not stored in the repo; register fresh test users
     through the UI if unknown), team Decor, Niket's own event "Niket Wedding" (leave it alone),
@@ -192,6 +185,41 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     Slice 4/5/6 test data can be deleted, but only once Niket says so.
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
+- **Phase 5 (AI layer): skipped for now** (Niket's decision, 2026-12-15). It is the project's
+  headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
+  it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
+  versioning, eval suite) for Niket's approval before code.
+- **Handover (2026-12-15): next phase not chosen yet.** Ask Niket first; don't start building.
+  - State: Phases 0-3 done. Everything is pushed: `main` == `origin/main` at `ca02630`, CI green.
+    Locally: 180 backend tests, 98 web tests, lint, typecheck and build pass. The untracked
+    handbook PDF in the repo root is Niket's; never commit it.
+  - The choice on the table (Claude recommended A):
+    - **A. Phase 7, deploy now.** A live link is the biggest portfolio win, and the untried parts
+      are risky: Supabase Postgres + pg_cron calling `/internal/scan` (`infra/supabase/cron.sql`,
+      pg_net + Vault, never applied yet), Render free-tier cold starts (the scan every minute is
+      meant to keep it awake), Vercel rewriting `/api/*` to Render (`API_URL` in `next.config.ts`),
+      and the refresh-token cookie (SameSite=Strict, set by Next on the Vercel domain, so it
+      should still work since the browser only talks to Vercel). Prod needs `APP_ENV=prod`, real
+      `JWT_SECRET` and `INTERNAL_SECRET` (32+ chars; config refuses dev values), `DATABASE_URL`
+      from Supabase, Alembic migrations run on deploy. Demo data: the seed refuses `APP_ENV=prod`
+      on purpose, so a demo seed for prod needs its own decision (e.g. an explicit
+      `--allow-prod` flag or a separate demo command). Cost must stay $0 (all free tiers).
+      Downside: polling (60 s) until Phase 4.
+    - **B. Phase 4, real-time** (the original order): WebSockets in FastAPI with polling
+      fallback. Today the web polls every 60 s: My Tasks, the dashboard, the unread count and the
+      alerts list (`refetchInterval` in `src/lib/queries/`). Task mutations already patch or
+      invalidate caches locally; WebSocket events would invalidate the same query keys
+      (`taskKeys`, `dashboardKeys`, `notificationKeys`).
+  - Whichever is picked: short design proposal first, Niket approves, then build in slices with
+    one commit each, commit/push only when asked.
+  - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper,
+    password = `SEED_PASSWORD` in the local `.env`). Ask Niket before logging anyone out.
+  - Dev servers: Docker (Postgres) must be up. A uvicorn on :8000 and `next dev` on :3000 may
+    still be running from earlier sessions; check before starting (`.claude/launch.json` configs
+    "api" and "web"). Rebuild demo data any time with `python scripts/seed_dev.py --reset`
+    (from `backend/`), and run `python scripts/dev_scan_loop.py` for alerts.
+  - Waiting on Niket: whether to delete the old hand-made Slice 4/5/6 test data (listed under
+    "Local test data" above), and the product name.
 - Decided: team members can be co-planners (role `planner`). Open: product name.
 
 ## Code conventions
