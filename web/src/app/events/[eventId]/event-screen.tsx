@@ -18,7 +18,7 @@ import { Narrow, PageShell, Panel } from "@/components/page-shell";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ApiError } from "@/lib/auth/session";
 import { countdown, dateRangeLabel, timezoneName, todayIn } from "@/lib/event-time";
@@ -46,15 +46,16 @@ function EventView({ eventId }: { eventId: string }) {
   const viewParam = useUrlParam("view");
   const [editing, setEditing] = useState(false);
 
-  if (event.isError) {
-    const missing = event.error instanceof ApiError && event.error.status === 404;
+  const eventError = blockingError(event);
+  if (eventError) {
+    const missing = eventError instanceof ApiError && eventError.status === 404;
     return (
       <Narrow>
         <Panel className="flex flex-col items-start gap-4">
           <p className="text-lg">
             {missing
               ? "This event doesn't exist, or you're not in its team."
-              : errorText(event.error)}
+              : errorText(eventError)}
           </p>
           <Link href="/" className={buttonVariants()}>
             Go to my teams
@@ -63,9 +64,9 @@ function EventView({ eventId }: { eventId: string }) {
       </Narrow>
     );
   }
-  if (event.isPending || functions.isPending || team.isPending) return <FullPageLoading />;
-  if (functions.isError) return <p role="alert">{errorText(functions.error)}</p>;
-  if (team.isError) return <p role="alert">{errorText(team.error)}</p>;
+  const error = blockingError(functions) ?? blockingError(team);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!event.data || !functions.data || !team.data) return <FullPageLoading />;
 
   const e = event.data;
   const canEdit = canManageTasks(team.data);

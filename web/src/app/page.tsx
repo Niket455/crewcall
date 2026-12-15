@@ -10,7 +10,7 @@ import { CreateTeamForm } from "@/components/teams/create-team-form";
 import { JoinTeamForm } from "@/components/teams/join-team-form";
 import { PendingRequest, TeamLink } from "@/components/teams/team-list";
 import { Button } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { useMyTeams, useWorkspaces } from "@/lib/queries/teams";
 
@@ -29,8 +29,9 @@ function Home() {
   const [showCreate, setShowCreate] = useState(false);
 
   if (auth.status !== "signed-in") return null;
-  if (teams.isPending || workspaces.isPending) return <FullPageLoading />;
-  if (teams.isError) return <p role="alert">{errorText(teams.error)}</p>;
+  const error = blockingError(teams);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!teams.data || workspaces.isPending) return <FullPageLoading />;
 
   const me = auth.user;
   const owned = (workspaces.data ?? []).filter((ws) => ws.owner_id === me.id);

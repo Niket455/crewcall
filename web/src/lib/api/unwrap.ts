@@ -13,6 +13,19 @@ export async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
   throw new ApiError(friendlyMessage(response.status, detail), response.status);
 }
 
+/**
+ * The error that should replace a screen's content, or null if what is loaded can stay.
+ *
+ * Lists refetch in the background. When that fails because the connection dropped, a slightly old
+ * list beats an error page, and replacing the screen would also throw away a half-typed comment.
+ * "Not found" and "not allowed" are different: the person just lost access, so stop showing it.
+ */
+export function blockingError(query: { data: unknown; error: unknown }): unknown {
+  const lostAccess =
+    query.error instanceof ApiError && (query.error.status === 403 || query.error.status === 404);
+  return query.data === undefined || lostAccess ? query.error : null;
+}
+
 /** The message to show for any error a query or mutation throws. */
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) return error.message;

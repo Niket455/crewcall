@@ -4,10 +4,10 @@ AI-assisted operations app for event planners. A planner breaks an event (e.g. a
 functions and tasks, assigns them to team members, and tracks deadlines, with reminders, at-risk
 detection and AI-drafted plans.
 
-> **Status:** Phases 0-3 are done: the API (auth, teams, events, tasks, comments, activity log),
+> **Status:** Phases 0-4 are done: the API (auth, teams, events, tasks, comments, activity log),
 > the time engine (reminders, at-risk detection, notifications) and the web app (sign-in, teams,
 > a day-by-day timeline, the task board, My Tasks, the planner dashboard and the Alerts bell),
-> all tested against real Postgres. In progress: Phase 4, live updates over WebSockets.
+> and live updates over WebSockets, all tested against real Postgres.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -32,8 +32,8 @@ A complete REST API for:
 | 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
 | 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | ✅ Done |
 | 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks, alerts | ✅ Done |
-| 4 | Real-time updates (WebSockets, polling fallback) | In progress |
-| 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned, after 4 |
+| 4 | Real-time updates (WebSockets, polling fallback) | ✅ Done |
+| 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
 | 7 | Ship: deploy, demo data (a 3-day wedding), demo video | Planned |
 | 8 | Mobile app (Expo) with push notifications | Later |
@@ -340,6 +340,12 @@ so an open socket always means live updates.
 - Refreshes wait until your own change is saved, so tapping Start then Done quickly never flickers.
 - **Polling:** every minute without a connection; every 5 minutes with one, because "at risk"
   depends on the clock and no one writes it, so there is no message for it.
+- **When something changes under an open screen:** forms keep what they showed when opened and
+  send only the fields you changed, so saving never undoes someone else's change. A task that is
+  deleted or given away while open says so, under its own name.
+- **When a refresh fails**, the screen keeps what it had (and anything half-typed). Only "not
+  found" or "not allowed" replaces it, since the person just lost access. After 10 s without a
+  connection a small "Reconnecting… Updates may be late." appears.
 - The browser connects to FastAPI directly (`NEXT_PUBLIC_WS_URL`), not through the `/api/*`
   rewrite, which isn't a documented way to carry WebSockets on Vercel.
 

@@ -6,7 +6,7 @@ import { MemberList } from "@/components/teams/member-list";
 import { TeamFrame } from "@/components/teams/team-frame";
 import { TeamSettings } from "@/components/teams/team-settings";
 import { WaitingList } from "@/components/teams/waiting-list";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { type Team, useMembers, useWorkspace } from "@/lib/queries/teams";
 import { canManageRequests } from "@/lib/team-permissions";
@@ -20,8 +20,9 @@ function People({ team }: { team: Team }) {
   const members = useMembers(team.id);
   const workspace = useWorkspace(team.workspace_id);
 
-  if (members.isPending) return <FullPageLoading />;
-  if (members.isError) return <p role="alert">{errorText(members.error)}</p>;
+  const error = blockingError(members);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!members.data) return <FullPageLoading />;
   if (auth.status !== "signed-in") return null;
 
   const pending = members.data.filter((m) => m.status === "pending");

@@ -19,6 +19,7 @@ import { TaskComments } from "@/components/tasks/task-comments";
 import { TaskForm } from "@/components/tasks/task-form";
 import { TaskHistory } from "@/components/tasks/task-history";
 import { useChangeStatus } from "@/components/tasks/use-change-status";
+import { useGoneTask } from "@/components/tasks/use-gone-task";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { errorText } from "@/lib/api/unwrap";
@@ -30,7 +31,7 @@ import {
   useDeleteTask,
   useUpdateTask,
 } from "@/lib/queries/tasks";
-import { changedFields, type FunctionFilter } from "@/lib/task-board";
+import { changedFields, type FunctionFilter, sameDetails } from "@/lib/task-board";
 import { assignableMembers, canChangeStatus, canManageTasks } from "@/lib/task-permissions";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/task-words";
 
@@ -47,7 +48,9 @@ type Props = {
 /** One task, opened from the board: full screen on phones, a side panel on bigger screens. */
 export function TaskDrawer({ ctx, tasks, taskId, defaultFunctionId, onCreated, onClose }: Props) {
   const task = taskId && taskId !== "new" ? tasks.find((t) => t.id === taskId) : undefined;
-  const title = taskId === "new" ? "New task" : (task?.title ?? "Task");
+  const gone = useGoneTask(taskId, task);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const title = taskId === "new" ? "New task" : (task?.title ?? gone?.title ?? "Task");
 
   return (
     <TaskSheet open={taskId !== null} title={title} onClose={onClose}>
@@ -61,10 +64,23 @@ export function TaskDrawer({ ctx, tasks, taskId, defaultFunctionId, onCreated, o
           onCancel={onClose}
         />
       ) : task ? (
-        <TaskView key={task.id} ctx={ctx} task={task} onDeleted={onClose} />
+        <TaskView
+          key={task.id}
+          ctx={ctx}
+          task={task}
+          onDeleting={() => setDeletingId(task.id)}
+          onDeleted={onClose}
+        />
       ) : (
-        taskId !== null && (
-          <p className="text-lg">This task was deleted, or it isn&apos;t given to you.</p>
+        taskId !== null &&
+        taskId !== deletingId && ( // our own delete: the drawer is about to close
+          <p role="status" className="text-lg">
+            {!gone
+              ? "This task was deleted, or it isn't given to you."
+              : canManageTasks(ctx.team)
+                ? "Someone just deleted this task."
+                : "This task just left your list. A planner gave it to someone else or deleted it."}
+          </p>
         )
       )}
     </TaskSheet>
@@ -139,44 +155,56 @@ function NewTask({
 function TaskView({
   ctx,
   task,
+  onDeleting,
   onDeleted,
 }: {
   ctx: BoardContext;
   task: Task;
+  onDeleting: () => void;
   onDeleted: () => void;
 }) {
   const { event, team, userId } = ctx;
   const planner = canManageTasks(team);
   const update = useUpdateTask(event.id);
   const remove = useDeleteTask(event.id);
-  const [editing, setEditing] = useState(false);
+  // The task as it was when Edit was tapped, or null when not editing. The form keeps showing and
+  // comparing with this copy: `task` itself changes whenever someone else saves.
+  const [editing, setEditing] = useState<Task | null>(null);
 
   if (editing) {
     return (
       <>
+        {!sameDetails(editing, task) && !update.isPending && !update.isSuccess && (
+          <p
+            role="status"
+            className="rounded-lg bg-amber-100 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+          >
+            Someone else just changed this task. Saving only updates what you change here.
+          </p>
+        )}
         <TaskForm
           timeZone={event.timezone}
           functions={ctx.functions}
           people={assignableMembers(ctx.members)}
-          task={task}
+          task={editing}
           pending={update.isPending}
           error={update.isError ? errorText(update.error) : null}
           onSubmit={(values) => {
-            const changes = changedFields(task, values, event.timezone);
-            if (Object.keys(changes).length === 0) return setEditing(false);
+            const changes = changedFields(editing, values, event.timezone);
+            if (Object.keys(changes).length === 0) return setEditing(null);
             update.mutate(
               { id: task.id, ...changes },
               {
                 onSuccess: () => {
                   toast.success("Task saved");
-                  setEditing(false);
+                  setEditing(null);
                 },
               },
             );
           }}
           onCancel={() => {
             update.reset();
-            setEditing(false);
+            setEditing(null);
           }}
         />
         <ConfirmButton
@@ -185,6 +213,7 @@ function TaskView({
           description="The task and its comments will be gone for everyone. This can't be undone."
           confirmLabel="Yes, delete"
           onConfirm={async () => {
+            onDeleting();
             await remove.mutateAsync(task.id);
             toast(`“${task.title}” was deleted`);
             onDeleted();
@@ -227,7 +256,14 @@ function TaskView({
       )}
 
       {planner && (
-        <Button variant="outline" size="lg" onClick={() => setEditing(true)}>
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => {
+            update.reset();
+            setEditing(task);
+          }}
+        >
           <PencilIcon aria-hidden />
           Edit task
         </Button>

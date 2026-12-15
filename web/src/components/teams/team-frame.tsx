@@ -8,7 +8,7 @@ import { FullPageLoading } from "@/components/page-states";
 import { PageShell, Panel } from "@/components/page-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { ApiError } from "@/lib/auth/session";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { type Team, useTeam } from "@/lib/queries/teams";
 
 /**
@@ -34,13 +34,13 @@ function TeamFrameInner({
   const team = useTeam(teamId);
   const pathname = usePathname();
 
-  if (team.isPending) return <FullPageLoading />;
-  if (team.isError) {
-    const missing = team.error instanceof ApiError && team.error.status === 404;
+  const error = blockingError(team);
+  if (error) {
+    const missing = error instanceof ApiError && error.status === 404;
     return (
       <Panel className="flex flex-col items-start gap-4">
         <p className="text-lg">
-          {missing ? "This team doesn't exist, or you're not in it." : errorText(team.error)}
+          {missing ? "This team doesn't exist, or you're not in it." : errorText(error)}
         </p>
         <Link href="/" className={buttonVariants()}>
           Go to my teams
@@ -48,6 +48,8 @@ function TeamFrameInner({
       </Panel>
     );
   }
+
+  if (!team.data) return <FullPageLoading />;
 
   const tabs = [
     { href: `/teams/${teamId}`, label: "Events", icon: CalendarDaysIcon },

@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { getAccessToken, refreshSession } from "@/lib/auth/session";
 import { LiveConnection } from "@/lib/live/connection";
 import { EVERYTHING, Refresher, staleKeys } from "@/lib/live/refresh";
-import { setLive } from "@/lib/live/status";
+import { resetLive, setLive } from "@/lib/live/status";
 
 /**
  * Where the browser opens the socket: FastAPI itself, not this site. Unlike /api/*, Next's
@@ -41,6 +41,7 @@ export function LiveUpdates() {
     return () => {
       connection.stop();
       refresher.stop();
+      resetLive();
     };
   }, [userId, queryClient]);
 

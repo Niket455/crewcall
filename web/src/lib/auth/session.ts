@@ -121,6 +121,10 @@ const PLAIN_WORDS: Record<string, string> = {
   "You are already a member of this team": "You're already in this team.",
   "A team with this name already exists in this workspace":
     "You already have a team with this name. Pick another name.",
+  "Task not found": "This task was deleted, or it isn't given to you any more.",
+  "Comment not found": "This comment was deleted.",
+  "Function not found": "Someone deleted this part of the event.",
+  "Event not found": "This event was deleted, or you're not in its team any more.",
   "ends_on must be on or after starts_on": "The last day can't be before the first day.",
   "end_at must be after start_at": "The end time must be after the start time.",
   "Unknown timezone; use an IANA name like 'Asia/Kolkata'": "Please pick a timezone from the list.",

@@ -10,8 +10,9 @@ import { TaskComments } from "@/components/tasks/task-comments";
 import { Detail, StatusPicker, TaskSheet } from "@/components/tasks/task-drawer";
 import { TaskHistory } from "@/components/tasks/task-history";
 import { useChangeStatus } from "@/components/tasks/use-change-status";
+import { useGoneTask } from "@/components/tasks/use-gone-task";
 import { buttonVariants } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { durationLabel, whenLabel } from "@/lib/event-time";
 import { GROUP_LABEL, GROUP_ORDER, groupMyTasks, type MyTaskGroup } from "@/lib/my-tasks";
 import { type MyTask, useMyTasks } from "@/lib/queries/tasks";
@@ -48,9 +49,10 @@ export function MyTasks({ userId }: { userId: string }) {
     />
   );
 
+  const error = blockingError(tasks);
   let body: React.ReactNode;
-  if (tasks.isPending) body = <p className="text-muted-foreground">Loading your tasks…</p>;
-  else if (tasks.isError) body = <p role="alert">{errorText(tasks.error)}</p>;
+  if (error) body = <p role="alert">{errorText(error)}</p>;
+  else if (!tasks.data) body = <p className="text-muted-foreground">Loading your tasks…</p>;
   else if (tasks.data.length === 0) {
     body = <p className="text-lg text-muted-foreground">Nothing given to you right now.</p>;
   } else {
@@ -75,20 +77,25 @@ export function MyTasks({ userId }: { userId: string }) {
   }
 
   const open = drawer.value ? tasks.data?.find((t) => t.id === drawer.value) : undefined;
+  const gone = useGoneTask(drawer.value, open);
 
   return (
     <Section title="My tasks">
       {body}
       <TaskSheet
         open={drawer.value !== null}
-        title={open?.title ?? "Task"}
+        title={open?.title ?? gone?.title ?? "Task"}
         onClose={drawer.clear}
       >
         {open ? (
           <MyTaskView key={open.id} task={open} userId={userId} />
         ) : (
           !tasks.isPending && (
-            <p className="text-lg">This task isn&apos;t given to you any more, or it was deleted.</p>
+            <p role="status" className="text-lg">
+              {gone
+                ? "This task just left your list. A planner gave it to someone else or deleted it."
+                : "This task isn't given to you any more, or it was deleted."}
+            </p>
           )
         )}
       </TaskSheet>

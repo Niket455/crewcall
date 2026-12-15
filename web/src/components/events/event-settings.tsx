@@ -10,7 +10,8 @@ import { Panel, Section } from "@/components/page-shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorText } from "@/lib/api/unwrap";
-import { type EventItem, useDeleteEvent, useUpdateEvent } from "@/lib/queries/events";
+import { type EventInput, type EventItem, useDeleteEvent, useUpdateEvent } from "@/lib/queries/events";
+import { onlyChanged } from "@/lib/only-changed";
 
 /** Planners: change the event's name, dates or timezone, or delete it. */
 export function EventSettings({ event, onDone }: { event: EventItem; onDone: () => void }) {
@@ -18,25 +19,30 @@ export function EventSettings({ event, onDone }: { event: EventItem; onDone: () 
   const update = useUpdateEvent(event);
   const remove = useDeleteEvent(event);
   const [typed, setTyped] = useState("");
+  // As it was when the form opened: someone else's save must not change the form under us.
+  const [original] = useState(event);
 
   return (
     <Section title="Edit event">
       <Panel className="flex flex-col gap-8">
         <EventForm
-          event={event}
+          event={original}
           submitLabel="Save changes"
           pendingLabel="Saving…"
           pending={update.isPending}
           error={update.isError ? errorText(update.error) : null}
           onCancel={onDone}
-          onSubmit={(values) =>
-            update.mutate(values, {
+          onSubmit={(values) => {
+            const { name, starts_on, ends_on, timezone } = original;
+            const changes = onlyChanged<EventInput>({ name, starts_on, ends_on, timezone }, values);
+            if (Object.keys(changes).length === 0) return onDone();
+            update.mutate(changes, {
               onSuccess: () => {
                 toast.success("Event saved");
                 onDone();
               },
-            })
-          }
+            });
+          }}
         />
         <ConfirmButton
           variant="destructive"

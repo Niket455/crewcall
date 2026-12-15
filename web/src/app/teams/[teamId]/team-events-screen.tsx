@@ -9,7 +9,7 @@ import { FullPageLoading } from "@/components/page-states";
 import { Panel, Section } from "@/components/page-shell";
 import { TeamFrame } from "@/components/teams/team-frame";
 import { buttonVariants } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { countdown, todayIn } from "@/lib/event-time";
 import { type EventItem, useTeamEvents } from "@/lib/queries/events";
@@ -26,6 +26,7 @@ export function TeamEvents({ team }: { team: Team }) {
   const isPlanner = team.my_role === "planner";
   // Planners only: members would get a 403, and the page stays as it was for them.
   const dashboard = useTeamDashboard(team.id, isPlanner);
+  const dashboardError = blockingError(dashboard);
   const newEventLink = (
     <Link href={`/teams/${team.id}/events/new`} className={buttonVariants({ size: "lg" })}>
       <PlusIcon aria-hidden />
@@ -33,8 +34,9 @@ export function TeamEvents({ team }: { team: Team }) {
     </Link>
   );
 
-  if (events.isPending) return <FullPageLoading />;
-  if (events.isError) return <p role="alert">{errorText(events.error)}</p>;
+  const error = blockingError(events);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!events.data) return <FullPageLoading />;
 
   if (events.data.length === 0) {
     return (
@@ -64,7 +66,7 @@ export function TeamEvents({ team }: { team: Team }) {
       {isPlanner && current.length > 0 && (
         <>
           {dashboard.isPending && <p className="text-muted-foreground">Checking what needs you…</p>}
-          {dashboard.isError && <p role="alert">{errorText(dashboard.error)}</p>}
+          {dashboardError !== null && <p role="alert">{errorText(dashboardError)}</p>}
           {dashboard.data && <PlannerNeeds team={team} dashboard={dashboard.data} />}
         </>
       )}

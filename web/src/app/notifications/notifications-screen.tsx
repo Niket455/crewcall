@@ -7,7 +7,7 @@ import { PageShell } from "@/components/page-shell";
 import { FullPageLoading } from "@/components/page-states";
 import { Meta } from "@/components/tasks/task-card";
 import { Button } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { dueText, KIND_LABEL, notificationHref } from "@/lib/notification-words";
 import {
   type AppNotification,
@@ -37,8 +37,9 @@ export function Notifications() {
   const list = useNotifications();
   const markAll = useMarkAllRead();
 
-  if (list.isPending) return <FullPageLoading />;
-  if (list.isError) return <p role="alert">{errorText(list.error)}</p>;
+  const error = blockingError(list);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!list.data) return <FullPageLoading />;
 
   const unread = list.data.filter((n) => n.read_at === null).length;
 

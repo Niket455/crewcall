@@ -10,7 +10,7 @@ import { TaskDrawer } from "@/components/tasks/task-drawer";
 import { useChangeStatus } from "@/components/tasks/use-change-status";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { dayLabel, localDate } from "@/lib/event-time";
 import type { EventFunction, EventItem } from "@/lib/queries/events";
 import { type Task, useEventTasks } from "@/lib/queries/tasks";
@@ -49,9 +49,9 @@ export function TaskBoard({ event, team, functions, userId }: Props) {
   const tasks = useEventTasks(event.id);
   const members = useMembers(team.id);
 
-  if (tasks.isPending || members.isPending) return <FullPageLoading />;
-  if (tasks.isError) return <p role="alert">{errorText(tasks.error)}</p>;
-  if (members.isError) return <p role="alert">{errorText(members.error)}</p>;
+  const error = blockingError(tasks) ?? blockingError(members);
+  if (error) return <p role="alert">{errorText(error)}</p>;
+  if (!tasks.data || !members.data) return <FullPageLoading />;
 
   const byId = new Map(members.data.map((m) => [m.user_id, m.full_name]));
   const fnById = new Map(functions.map((f) => [f.id, f.name]));

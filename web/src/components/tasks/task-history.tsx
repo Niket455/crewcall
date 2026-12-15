@@ -3,7 +3,7 @@
 import { HistoryIcon } from "lucide-react";
 import { useState } from "react";
 
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { whenLabel } from "@/lib/event-time";
 import { useTaskActivity } from "@/lib/queries/tasks";
 import { activitySentence } from "@/lib/task-words";
@@ -18,6 +18,7 @@ type Props = {
 export function TaskHistory({ taskId, timeZone, nameOf }: Props) {
   const [open, setOpen] = useState(false);
   const activity = useTaskActivity(taskId, open);
+  const error = blockingError(activity);
 
   return (
     <details
@@ -30,7 +31,7 @@ export function TaskHistory({ taskId, timeZone, nameOf }: Props) {
       </summary>
       <div className="px-3 pb-3">
         {activity.isPending && open && <p className="text-muted-foreground">Loading…</p>}
-        {activity.isError && <p role="alert">{errorText(activity.error)}</p>}
+        {error !== null && <p role="alert">{errorText(error)}</p>}
         {activity.data && (
           <ol className="flex flex-col gap-2">
             {/* The API sends newest first: "what happened last?" is the usual question. */}

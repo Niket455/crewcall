@@ -185,7 +185,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     Slice 4/5/6 test data can be deleted, but only once Niket says so.
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
-- **Phase 4 (real-time): in progress.** Design approved by Niket (2026-12-15):
+- **Phase 4 (real-time): done** (slices 1-4). Design approved by Niket (2026-12-15):
   - Hints, not data: `{"type":"change","topic",ids}`; clients refetch via REST. Flow: service ->
     `publish()` (pg NOTIFY `crewcall_changes`, before commit) -> `Listener` -> `Hub` -> `/ws`.
     Code in `app/realtime/` + `app/api/ws.py`. LISTEN needs Supabase port 5432, never 6543.
@@ -210,17 +210,26 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     60 s, or 5 min while live; use it for every polled query), `live-updates.tsx` (mounted in
     `Providers`). `ready` refetches everything on screen. `NEXT_PUBLIC_WS_URL` is fixed at build
     time; unset in production = polling only (set it in Phase 7). Checked in a browser as Mohan:
-    changes showed in ~0.4 s, quick taps didn't flicker, recovered from a server restart. A
-    planner's screen (board, dashboard) was not watched live yet: part of slice 4's check.
-  - Slice 4: typed text survives refreshes, open task deleted/reassigned message, "Reconnecting…"
-    after ~10 s, two-person browser check, docs.
+    changes showed in ~0.4 s, quick taps didn't flicker, recovered from a server restart.
+  - Slice 4 done (living with changes under an open screen). Rules for new screens and forms:
+    - Edit forms keep a snapshot of what they opened with and PATCH only what differs from it
+      (`onlyChanged`, or `changedFields` for tasks). Never diff against the live query data: that
+      silently undoes other people's changes (this was a real bug in the task form; event and
+      function forms sent every field).
+    - Use `blockingError(query)` (`lib/api/unwrap.ts`), never `query.isError`, to replace a
+      screen: TanStack sets `isError` when a background refetch fails even though data is there.
+    - `useGoneTask` words a task that vanishes while open. An unsent comment on it is lost.
+    - `LiveStatus` note in the header after 10 s without a connection, only if it once worked.
+    - Two-person check done (planner + helper side by side). Trick: `http://priya.localhost:3000`
+      has its own cookies, so a second person can sign in without logging the first out
+      (`127.0.0.1:3000` does not work: Next dev blocks its scripts).
 - **Phase 5 (AI layer): skipped for now** (Niket's decision, 2026-12-15). It is the project's
   headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
   it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
   versioning, eval suite) for Niket's approval before code.
-- **Handover (2026-12-15).** Niket chose B (Phase 4), see above; A (deploy) is still to come.
-  - State: Phases 0-3 done. Everything is pushed: `main` == `origin/main` at `ca02630`, CI green.
-    Locally: 180 backend tests, 98 web tests, lint, typecheck and build pass. The untracked
+- **Handover (2026-12-15).** Phase 4 is done. Next phase not chosen: A (deploy) or Phase 5. Ask Niket.
+  - State: Phases 0-4 done. Phase 4's commits may not be pushed yet (check `git status`).
+    Locally: 231 backend tests, 135 web tests, lint, typecheck and build pass. The untracked
     handbook PDF in the repo root is Niket's; never commit it.
   - The choice that was on the table, kept for its deploy notes:
     - **A. Phase 7, deploy now.** A live link is the biggest portfolio win, and the untried parts
@@ -233,12 +242,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
       from Supabase, Alembic migrations run on deploy. Demo data: the seed refuses `APP_ENV=prod`
       on purpose, so a demo seed for prod needs its own decision (e.g. an explicit
       `--allow-prod` flag or a separate demo command). Cost must stay $0 (all free tiers).
-      Downside: polling (60 s) until Phase 4.
-    - **B. Phase 4, real-time** (the original order): WebSockets in FastAPI with polling
-      fallback. Today the web polls every 60 s: My Tasks, the dashboard, the unread count and the
-      alerts list (`refetchInterval` in `src/lib/queries/`). Task mutations already patch or
-      invalidate caches locally; WebSocket events would invalidate the same query keys
-      (`taskKeys`, `dashboardKeys`, `notificationKeys`).
+      Live updates need `NEXT_PUBLIC_WS_URL=wss://<render host>/ws` at web build time, Supabase's
+      port 5432 connection string, and `--ws-max-size 65536` on uvicorn (default is 16 MB).
   - Whichever is picked: short design proposal first, Niket approves, then build in slices with
     one commit each, commit/push only when asked.
   - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper,

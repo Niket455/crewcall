@@ -4,6 +4,7 @@ import { BellIcon, LogOutIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { LiveStatus } from "@/components/live-status";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { APP_NAME } from "@/lib/brand";
@@ -35,6 +36,7 @@ export function AppHeader() {
           </div>
         )}
       </div>
+      <LiveStatus />
     </header>
   );
 }

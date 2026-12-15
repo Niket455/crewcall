@@ -41,8 +41,25 @@ export function localDueValue(dueAt: string | null, timeZone: string): string | 
   return dueAt ? `${localDate(dueAt, timeZone)}T${localTime(dueAt, timeZone)}` : null;
 }
 
+const DETAILS = [
+  "title",
+  "description",
+  "function_id",
+  "assignee_id",
+  "priority",
+  "due_at",
+  "est_minutes",
+] as const satisfies (keyof Task)[];
+
+/** Whether everything the edit form shows is the same. Status isn't in the form. */
+export function sameDetails(a: Task, b: Task): boolean {
+  return DETAILS.every((field) => a[field] === b[field]);
+}
+
 /**
- * Only the fields the planner actually changed, for PATCH. Sending unchanged fields would be
+ * Only the fields the planner actually changed, for PATCH. `task` is the task as the form first
+ * showed it: compared with a newer copy, a field someone else changed would look like ours and
+ * their change would be undone. Sending unchanged fields would be
  * harmless for the data but would put noise like "changed the due time" in the task's history.
  */
 export function changedFields(task: Task, values: TaskInput, timeZone: string): TaskChanges {

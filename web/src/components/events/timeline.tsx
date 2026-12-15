@@ -16,16 +16,19 @@ import {
   formatTime,
   groupByDay,
   localDate,
+  localTime,
   todayIn,
   type ISODate,
 } from "@/lib/event-time";
 import {
   type EventFunction,
   type EventItem,
+  type FunctionInput,
   useCreateFunction,
   useDeleteFunction,
   useUpdateFunction,
 } from "@/lib/queries/events";
+import { onlyChanged } from "@/lib/only-changed";
 
 type Props = { event: EventItem; functions: EventFunction[]; canEdit: boolean };
 
@@ -33,7 +36,15 @@ type Props = { event: EventItem; functions: EventFunction[]; canEdit: boolean };
 export function Timeline({ event, functions, canEdit }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const days = eventDays(event.starts_on, event.ends_on);
-  const { byDay, other } = groupByDay(functions, days, event.timezone);
+  // While someone edits a function, the list keeps the copy they opened. If another planner moves
+  // it to a different day or deletes it, the form stays put with everything typed in it.
+  const [original, setOriginal] = useState<EventFunction | null>(null);
+  const editing = original && open === `edit:${original.id}` ? original : null;
+  const { byDay, other } = groupByDay(keepEditing(functions, editing), days, event.timezone);
+  const onEdit = (fn: EventFunction) => {
+    setOriginal(fn);
+    setOpen(`edit:${fn.id}`);
+  };
   const today = todayIn(event.timezone);
 
   return (
@@ -52,6 +63,7 @@ export function Timeline({ event, functions, canEdit }: Props) {
             canEdit={canEdit}
             open={open}
             setOpen={setOpen}
+            onEdit={onEdit}
             emptyText={canEdit ? "Nothing planned yet." : "Nothing planned on this day."}
           />
           {canEdit && (
@@ -68,12 +80,30 @@ export function Timeline({ event, functions, canEdit }: Props) {
             canEdit={canEdit}
             open={open}
             setOpen={setOpen}
+            onEdit={onEdit}
             showDate
           />
         </DaySection>
       )}
     </div>
   );
+}
+
+function keepEditing(functions: EventFunction[], editing: EventFunction | null): EventFunction[] {
+  if (!editing) return functions;
+  return functions.some((fn) => fn.id === editing.id)
+    ? functions.map((fn) => (fn.id === editing.id ? editing : fn))
+    : [...functions, editing];
+}
+
+/** What the form shows for a function, in the shape it submits. */
+function formValues(fn: EventFunction, timeZone: string): FunctionInput {
+  return {
+    name: fn.name,
+    venue: fn.venue,
+    start_at: `${localDate(fn.start_at, timeZone)}T${localTime(fn.start_at, timeZone)}`,
+    end_at: `${localDate(fn.end_at, timeZone)}T${localTime(fn.end_at, timeZone)}`,
+  };
 }
 
 function DaySection({
@@ -106,11 +136,22 @@ type ListProps = {
   canEdit: boolean;
   open: string | null;
   setOpen: (key: string | null) => void;
+  onEdit: (fn: EventFunction) => void;
   emptyText?: string;
   showDate?: boolean;
 };
 
-function FunctionList({ event, days, items, canEdit, open, setOpen, emptyText, showDate }: ListProps) {
+function FunctionList({
+  event,
+  days,
+  items,
+  canEdit,
+  open,
+  setOpen,
+  onEdit,
+  emptyText,
+  showDate,
+}: ListProps) {
   const update = useUpdateFunction(event.id);
   const remove = useDeleteFunction(event.id);
 
@@ -131,17 +172,19 @@ function FunctionList({ event, days, items, canEdit, open, setOpen, emptyText, s
                 pending={update.isPending}
                 error={update.isError ? errorText(update.error) : null}
                 onCancel={() => setOpen(null)}
-                onSubmit={(values) =>
+                onSubmit={(values) => {
+                  const changes = onlyChanged(formValues(fn, event.timezone), values);
+                  if (Object.keys(changes).length === 0) return setOpen(null);
                   update.mutate(
-                    { id: fn.id, ...values },
+                    { id: fn.id, ...changes },
                     {
                       onSuccess: () => {
                         setOpen(null);
                         toast.success(`${values.name} saved`);
                       },
                     },
-                  )
-                }
+                  );
+                }}
               />
             </Panel>
           );
@@ -159,7 +202,7 @@ function FunctionList({ event, days, items, canEdit, open, setOpen, emptyText, s
                     variant="outline"
                     onClick={() => {
                       update.reset();
-                      setOpen(`edit:${fn.id}`);
+                      onEdit(fn);
                     }}
                   >
                     <PencilIcon aria-hidden />

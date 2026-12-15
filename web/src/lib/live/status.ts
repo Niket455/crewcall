@@ -1,24 +1,54 @@
 /** Whether live updates are flowing, and how often to poll because of it. */
 import { useSyncExternalStore } from "react";
 
+/** How long to stay quiet about a lost connection. Most come back within a second or two. */
+export const QUIET_FOR = 10_000;
+
 let live = false;
+let reconnecting = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-export function setLive(next: boolean): void {
-  if (next === live) return;
-  live = next;
+function update(next: { live?: boolean; reconnecting?: boolean }): void {
+  live = next.live ?? live;
+  reconnecting = next.reconnecting ?? reconnecting;
   listeners.forEach((listener) => listener());
 }
 
+/**
+ * "Reconnecting" only follows a connection that worked. Where a network blocks WebSockets
+ * altogether, polling does the job and a note that never goes away would only worry people.
+ */
+export function setLive(next: boolean): void {
+  if (next === live) return;
+  clearTimeout(timer);
+  if (next) {
+    update({ live: true, reconnecting: false });
+  } else {
+    update({ live: false });
+    timer = setTimeout(() => update({ reconnecting: true }), QUIET_FOR);
+  }
+}
+
+/** Signed out: not live, and nothing to reconnect. */
+export function resetLive(): void {
+  clearTimeout(timer);
+  update({ live: false, reconnecting: false });
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const onServer = () => false;
+
 export function useIsLive(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => live,
-    () => false, // on the server
-  );
+  return useSyncExternalStore(subscribe, () => live, onServer);
+}
+
+export function useReconnecting(): boolean {
+  return useSyncExternalStore(subscribe, () => reconnecting, onServer);
 }
 
 export const POLL_FALLBACK = 60_000;

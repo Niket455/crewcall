@@ -7,7 +7,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { FormError } from "@/components/form-field";
 import { TextArea } from "@/components/tasks/task-form";
 import { Button } from "@/components/ui/button";
-import { errorText } from "@/lib/api/unwrap";
+import { blockingError, errorText } from "@/lib/api/unwrap";
 import { whenLabel } from "@/lib/event-time";
 import {
   type TaskComment,
@@ -30,6 +30,7 @@ type Props = {
 /** The task's conversation: "Florist says 4 pm, not 3", "Need the van keys". Oldest first. */
 export function TaskComments({ taskId, team, userId, timeZone }: Props) {
   const comments = useComments(taskId);
+  const error = blockingError(comments);
   const add = useAddComment(taskId);
   const [text, setText] = useState("");
 
@@ -46,7 +47,7 @@ export function TaskComments({ taskId, team, userId, timeZone }: Props) {
         Comments
       </h3>
       {comments.isPending && <p className="text-muted-foreground">Loading…</p>}
-      {comments.isError && <p role="alert">{errorText(comments.error)}</p>}
+      {error !== null && <p role="alert">{errorText(error)}</p>}
       {comments.data?.length === 0 && (
         <p className="text-muted-foreground">No comments yet. Ask a question or leave a note.</p>
       )}
@@ -136,10 +137,7 @@ function CommentItem({
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                setEditing(false);
-                setText(comment.body);
-              }}
+              onClick={() => setEditing(false)}
             >
               Cancel
             </Button>
@@ -151,7 +149,13 @@ function CommentItem({
       {!editing && (canEdit || canDelete) && (
         <div className="flex gap-2">
           {canEdit && (
-            <Button variant="ghost" onClick={() => setEditing(true)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setText(comment.body); // it may have changed since, on another device
+                setEditing(true);
+              }}
+            >
               <PencilIcon aria-hidden />
               Edit
             </Button>
@@ -159,7 +163,6 @@ function CommentItem({
           {canDelete && (
             <ConfirmButton
               variant="ghost"
-             
               title="Delete this comment?"
               description="It will be gone for everyone. This can't be undone."
               confirmLabel="Yes, delete"
