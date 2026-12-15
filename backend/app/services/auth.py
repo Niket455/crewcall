@@ -2,6 +2,8 @@
 
 import asyncio
 import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
@@ -19,6 +21,16 @@ from app.security import (
     verify_password,
 )
 
+# Argon2 is deliberately slow, so it runs in worker threads and the event loop keeps serving others.
+# Its own two threads, not asyncio.to_thread's shared pool: each hash also takes 64 MB of memory,
+# and Render's free server has 512 MB in total. More logins than that wait their turn.
+PASSWORD_WORKERS = 2
+_password_workers = ThreadPoolExecutor(PASSWORD_WORKERS, thread_name_prefix="password")
+
+
+async def _in_password_worker[T](work: Callable[..., T], *args: object) -> T:
+    return await asyncio.get_running_loop().run_in_executor(_password_workers, work, *args)
+
 
 class EmailTakenError(Exception):
     pass
@@ -33,8 +45,7 @@ class InvalidRefreshTokenError(Exception):
 
 
 async def register_user(session: AsyncSession, data: RegisterIn) -> User:
-    # Argon2 is deliberately slow CPU work; a worker thread keeps the event loop serving others.
-    password_hash = await asyncio.to_thread(hash_password, data.password)
+    password_hash = await _in_password_worker(hash_password, data.password)
     user = User(email=data.email, password_hash=password_hash, full_name=data.full_name)
     session.add(user)
     try:
@@ -53,8 +64,11 @@ async def register_user(session: AsyncSession, data: RegisterIn) -> User:
 async def authenticate(session: AsyncSession, email: str, password: str) -> User:
     """Return the user, or raise one generic error for every failure reason."""
     user = await session.scalar(select(User).where(User.email == email.strip().lower()))
+    # Give the connection back before the slow part. Otherwise a few people logging in at once
+    # would hold the whole pool while they wait for a password worker, and block everyone else.
+    await session.commit()
     # Verify even when the user doesn't exist (against a dummy hash) so timing doesn't leak it.
-    ok = await asyncio.to_thread(verify_password, password, user.password_hash if user else None)
+    ok = await _in_password_worker(verify_password, password, user.password_hash if user else None)
     if user is None or not ok or not user.is_active:
         raise InvalidCredentialsError
     return user

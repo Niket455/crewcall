@@ -145,7 +145,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     the event to edit". `useSetTaskStatus()` patches both the event list and `taskKeys.mine`
     caches (`patchTask`); My Tasks polls every 60 s. Member view clicked through in a browser.
   - Slice 6 done (planner dashboard): `GET /teams/{id}/dashboard` (planners only; members 403,
-    pending/outsiders 404) in `app/services/dashboard.py`, 4 queries however many events. Covers
+    pending/outsiders 404) in `app/services/dashboard.py`, 5 queries however many events. Covers
     events not yet finished (ends_on >= today in the event's timezone). Per event: total, done,
     late, at_risk (excludes late), stuck, not_given_out (a task can be in several), plus done of
     total per function (all functions, event-wide tasks last as name null). `needs_attention`:
@@ -227,27 +227,40 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
   it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
   versioning, eval suite) for Niket's approval before code.
-- **Handover (2026-12-15).** Phase 4 is done. Next phase not chosen: A (deploy) or Phase 5. Ask Niket.
-  - State: Phases 0-4 done. Phase 4's commits may not be pushed yet (check `git status`).
-    Locally: 231 backend tests, 135 web tests, lint, typecheck and build pass. The untracked
-    handbook PDF in the repo root is Niket's; never commit it.
-  - The choice that was on the table, kept for its deploy notes:
-    - **A. Phase 7, deploy now.** A live link is the biggest portfolio win, and the untried parts
-      are risky: Supabase Postgres + pg_cron calling `/internal/scan` (`infra/supabase/cron.sql`,
-      pg_net + Vault, never applied yet), Render free-tier cold starts (the scan every minute is
-      meant to keep it awake), Vercel rewriting `/api/*` to Render (`API_URL` in `next.config.ts`),
-      and the refresh-token cookie (SameSite=Strict, set by Next on the Vercel domain, so it
-      should still work since the browser only talks to Vercel). Prod needs `APP_ENV=prod`, real
-      `JWT_SECRET` and `INTERNAL_SECRET` (32+ chars; config refuses dev values), `DATABASE_URL`
-      from Supabase, Alembic migrations run on deploy. Demo data: the seed refuses `APP_ENV=prod`
-      on purpose, so a demo seed for prod needs its own decision (e.g. an explicit
-      `--allow-prod` flag or a separate demo command). Cost must stay $0 (all free tiers).
-      Live updates need `NEXT_PUBLIC_WS_URL=wss://<render host>/ws` at web build time, Supabase's
-      port 5432 connection string, and `--ws-max-size 65536` on uvicorn (default is 16 MB).
-  - Whichever is picked: short design proposal first, Niket approves, then build in slices with
-    one commit each, commit/push only when asked.
+- **Phase 7 (deploy): in progress** (approved by Niket 2026-12-15, before Phase 5). Nothing is
+  online yet. One commit per slice; commit/push only when asked.
+  - Slices: 1 ready for hosting (done), 2 first deploy with the link not shared (Niket follows
+    `docs/deploy.md`; add a live-check script; fix what breaks), 3 rate limits, 4 demo, 5 go
+    public (full live tests, README link and screenshots, demo video script).
+  - Slice 1 done: `render.yaml`, `web/vercel.json` (sin1), `docs/deploy.md`, cron history cleanup
+    in `cron.sql`. Pool is a hard 5 (`DB_POOL_SIZE`) + 1 listener, because Supabase's free session
+    pooler allows 15 and two servers overlap during a deploy; always one uvicorn worker. Argon2
+    runs in its own 2 threads (64 MB each, 512 MB server) and login gives its DB connection back
+    first. Prod config refuses the dev DB and port 6543, adds `sslmode=require`, and its errors
+    hide the values. A Vercel build without `API_URL` fails. Rehearse a prod start on Windows with
+    `uvicorn ... --loop asyncio:SelectorEventLoop` on a scratch database.
+  - Decisions: everything in Singapore; never add a payment card; sign-up stays open, with a
+    "don't enter real client data" note; the GitHub repo goes public in slice 5 after a scan of
+    the whole history for secrets; Vercel may train on Hobby content, accepted for that reason.
+  - Slice 3 plan: limits on login, register and the demo buttons, counted in memory (free Render
+    runs one instance). Failed logins count per visitor AND email, so nobody can lock others out.
+    Render sets `FORWARDED_ALLOW_IPS=*`, so uvicorn believes any X-Forwarded-For and a direct
+    caller can fake an IP: trust a visitor IP only when a secret shared by Vercel and the API
+    comes with it. Login reaches the API through the Next session handler, not the rewrite.
+  - Slice 4 plan: one shared demo, rebuilt every night by pg_cron through a secret-protected
+    endpoint (the seed's dates go stale otherwise). Login page gets "Try as planner" / "Try as
+    helper"; the password stays on the server. Demo accounts can create and edit tasks, change
+    status and comment, but not delete or rename teams/events, change roles, remove people, rotate
+    join codes or log out everywhere. `seed_dev.py` keeps refusing prod. Never reuse the local
+    `SEED_PASSWORD` in public. Block public sign-ups on the demo email domain.
+  - Creating the accounts and entering the secrets is Niket's part, not Claude's.
+  - Live checks: login and refresh, a live change between two people, a reminder from pg_cron
+    exactly once, a redeploy ("Reconnecting…" clears), a cold start.
+- **Local state (2026-12-15).** The untracked handbook PDF in the repo root is Niket's; never
+  commit it.
   - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper,
-    password = `SEED_PASSWORD` in the local `.env`). Ask Niket before logging anyone out.
+    password = `SEED_PASSWORD` in the local `.env`). Ask Niket before logging anyone out; for a
+    second person use `http://priya.localhost:3000`.
   - Dev servers: Docker (Postgres) must be up. A uvicorn on :8000 and `next dev` on :3000 may
     still be running from earlier sessions; check before starting (`.claude/launch.json` configs
     "api" and "web"). Rebuild demo data any time with `python scripts/seed_dev.py --reset`

@@ -1,14 +1,19 @@
 """End-to-end tests of the /auth endpoints against a real (rolled-back) Postgres."""
 
+import asyncio
+import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx2
+import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import RefreshToken, User
 from app.security import create_access_token
+from app.services import auth as auth_service
 
 PASSWORD = "correct horse battery"
 
@@ -213,3 +218,45 @@ async def test_logout_ends_the_session(client: httpx2.AsyncClient) -> None:
 async def test_logout_with_unknown_token_is_still_204(client: httpx2.AsyncClient) -> None:
     response = await client.post("/auth/logout", json={"refresh_token": "made-up"})
     assert response.status_code == 204
+
+
+# --- password checks on a small server ------------------------------------------------------------
+
+
+async def test_only_a_few_passwords_are_checked_at_once() -> None:
+    """Each check takes 64 MB: a burst of logins must queue, not run out of memory together."""
+    running = most = 0
+    lock = threading.Lock()
+
+    def slow_check(password: str, password_hash: str | None) -> bool:
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return False
+
+    work = [auth_service._in_password_worker(slow_check, "pw", None) for _ in range(8)]
+    assert await asyncio.gather(*work) == [False] * 8
+    assert most == auth_service.PASSWORD_WORKERS
+
+
+async def test_login_holds_no_database_connection_while_checking_the_password(
+    db_session: AsyncSession, monkeypatch
+) -> None:
+    in_transaction = []
+
+    def check(password: str, password_hash: str | None) -> bool:
+        in_transaction.append(session.in_transaction())
+        return False
+
+    monkeypatch.setattr(auth_service, "verify_password", check)
+    connection = await db_session.connection()
+    async with AsyncSession(
+        bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+    ) as session:
+        with pytest.raises(auth_service.InvalidCredentialsError):
+            await auth_service.authenticate(session, "nobody@example.com", "wrong")
+    assert in_transaction == [False]

@@ -4,6 +4,12 @@ import type { NextConfig } from "next";
 // directly, it calls /api/* on this site and Next forwards the request.
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
+// The address is baked in at build time. Without this check, a Vercel build that lacks it would
+// succeed and then send every request to localhost.
+if (process.env.VERCEL && !process.env.API_URL) {
+  throw new Error("Set API_URL (https://<api host>, no slash at the end) in Vercel, then redeploy.");
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,

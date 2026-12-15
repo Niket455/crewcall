@@ -1,0 +1,31 @@
+# The API on Render's free plan. How to use it: docs/deploy.md.
+# Changing this file on main changes the live service.
+services:
+  - type: web
+    name: crewcall-api
+    runtime: python
+    plan: free
+    region: singapore # next to the Supabase database; can't be changed later
+    branch: main
+    rootDir: backend # changes outside backend/ don't trigger a deploy
+    autoDeployTrigger: checksPass # only when GitHub Actions is green
+    # Migrations run here because Render's pre-deploy step is for paid plans. If one fails, the
+    # deploy is cancelled and the old version keeps running. The old version also runs against the
+    # new tables for a minute or two, so a migration must not remove anything it still uses.
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
+    # --workers 1: Render can set WEB_CONCURRENCY, which uvicorn would obey, and every extra worker
+    # would open its own database connections (see db_pool_size in app/config.py).
+    # --ws-max-size: clients only ever send a short login message; the default allows 16 MB.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --ws-max-size 65536
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION # must be a full version; Render's own default is newer
+        value: 3.13.5
+      - key: APP_ENV
+        value: prod
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_SECRET # copy it to Supabase Vault for the cron job
+        generateValue: true
+      - key: DATABASE_URL # Supabase session pooler, port 5432. Asked for once, never in git.
+        sync: false

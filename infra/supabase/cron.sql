@@ -1,11 +1,12 @@
 -- Run the time engine every minute from inside Supabase.
 --
--- Apply once by hand in the Supabase SQL editor (Phase 7, after the API is deployed on Render).
+-- Apply once by hand in the Supabase SQL editor, after the API is live on Render (docs/deploy.md).
 -- Not an Alembic migration on purpose: local Docker Postgres and CI have no pg_cron or pg_net, and
 -- the URL and secret differ per environment. Locally and in tests, call /internal/scan directly.
 --
 -- pg_cron schedules the job; pg_net makes the HTTP call (asynchronous, so a slow Render cold
--- start never blocks the database). A failed or timed-out call is harmless: reminders work in
+-- start never blocks the database). The call also keeps the free Render server awake, which sleeps
+-- after 15 minutes without traffic. A failed or timed-out call is harmless: reminders work in
 -- windows, so the next minute's scan catches up, and dedupe keys stop any double sends.
 
 create extension if not exists pg_cron;
@@ -31,6 +32,14 @@ select cron.schedule(
     timeout_milliseconds := 60000  -- Render free tier can take ~50 s to wake up
   );
   $$
+);
+
+-- 3. Tidy up. pg_cron never deletes its own history, and one row a minute is 40,000+ a month in a
+--    500 MB database. Keeps 3 days. (pg_net deletes its responses by itself, after 6 hours.)
+select cron.schedule(
+  'crewcall-cron-cleanup',
+  '17 20 * * *',  -- 20:17 UTC = 1:47 am in India
+  $$ delete from cron.job_run_details where end_time < now() - interval '3 days' $$
 );
 
 -- Check it:   select * from cron.job_run_details order by start_time desc limit 10;

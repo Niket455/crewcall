@@ -36,7 +36,15 @@ class Base(DeclarativeBase):
 @lru_cache
 def get_engine() -> AsyncEngine:
     # pool_pre_ping: Supabase/Render can drop idle connections; check before reuse.
-    return create_async_engine(get_settings().sqlalchemy_url, pool_pre_ping=True)
+    # max_overflow=0: pool_size is a hard limit, so requests wait for a free connection instead
+    # of opening more than the database allows.
+    settings = get_settings()
+    return create_async_engine(
+        settings.sqlalchemy_url,
+        pool_pre_ping=True,
+        pool_size=settings.db_pool_size,
+        max_overflow=0,
+    )
 
 
 @lru_cache

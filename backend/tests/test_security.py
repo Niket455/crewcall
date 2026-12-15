@@ -93,7 +93,8 @@ def test_production_refuses_the_dev_secret() -> None:
         Settings(app_env="prod", jwt_secret=real, internal_secret=DEV_INTERNAL_SECRET)
     with pytest.raises(ValueError, match="INTERNAL_SECRET"):
         Settings(app_env="prod", jwt_secret=real, internal_secret="too-short")
-    Settings(app_env="prod", jwt_secret=real, internal_secret="y" * 40)  # real secrets: accepted
+    url = "postgresql://u:p@db.example.com:5432/postgres"
+    Settings(app_env="prod", jwt_secret=real, internal_secret="y" * 40, database_url=url)  # fine
 
 
 def test_empty_secret_in_dev_falls_back_to_dev_secret() -> None:

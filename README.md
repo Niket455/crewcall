@@ -35,7 +35,7 @@ A complete REST API for:
 | 4 | Real-time updates (WebSockets, polling fallback) | ✅ Done |
 | 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
-| 7 | Ship: deploy, demo data (a 3-day wedding), demo video | Planned |
+| 7 | Ship: deploy, demo data (a 3-day wedding), demo video | In progress |
 | 8 | Mobile app (Expo) with push notifications | Later |
 
 ## Stack
@@ -78,8 +78,10 @@ web/              Next.js app
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
   src/lib/live/   the live connection, and which lists each change refreshes
   src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
+docs/deploy.md    how to put it online for $0, step by step
+render.yaml       the API's hosting settings (Render); web/vercel.json has the web app's
 docker/           Postgres init scripts (creates crewcall_test)
-infra/supabase/   cron.sql: pg_cron job that calls /internal/scan in production
+infra/supabase/   cron.sql: pg_cron jobs (call /internal/scan every minute, tidy cron history)
 docker-compose.yml       local Postgres
 .env.example             env vars template
 .github/workflows/ci.yml lint, migration check and tests on every push/PR
@@ -436,6 +438,19 @@ alembic upgrade head                                     # apply
 alembic downgrade -1                                     # undo the last one
 alembic check                                            # fails if models and migrations differ
 ```
+
+## Deployment
+
+Supabase (Postgres + pg_cron), Render (API) and Vercel (web), all on free plans. The steps are in
+[docs/deploy.md](docs/deploy.md). What the free plans shaped:
+
+- **Few database connections.** Supabase's free pooler allows 15, and two API servers overlap
+  during a deploy. Each opens at most 6 (`DB_POOL_SIZE` 5, plus the live-updates listener).
+- **Two password checks at a time.** Argon2 takes 64 MB per check and the server has 512 MB, so a
+  burst of logins waits its turn, without holding a database connection meanwhile.
+- **Migrations run in the build**, so a broken one cancels the deploy.
+- **Bad settings stop the deploy.** In production the API refuses dev secrets, the dev database and
+  the pooler port that breaks live updates, and always encrypts its database connection.
 
 ## Quality checks (same as CI)
 

@@ -2,12 +2,13 @@
 
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Only good enough for a laptop. Production refuses to start with it (see below).
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me-0123456789"
 DEV_INTERNAL_SECRET = "dev-only-internal-secret-change-me-0123456789"
+DEV_DATABASE_URL = "postgresql://crewcall:crewcall@localhost:5432/crewcall"
 
 
 def to_sqlalchemy_url(url: str) -> str:
@@ -23,11 +24,20 @@ def to_sqlalchemy_url(url: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
+    # hide_input_in_errors: otherwise a wrong setting prints part of all of them, secrets included,
+    # into the host's build log.
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"), extra="ignore", hide_input_in_errors=True
+    )
 
     app_env: str = "dev"  # dev | test | prod
-    database_url: str = "postgresql://crewcall:crewcall@localhost:5432/crewcall"
+    database_url: str = DEV_DATABASE_URL
     test_database_url: str = "postgresql://crewcall:crewcall@localhost:5432/crewcall_test"
+
+    # Most database connections requests may use at once; the live-updates listener adds one more.
+    # Supabase's free session pooler gives 15 in total, and during a deploy the old and the new
+    # server run side by side while migrations use one: 2 x (5 + 1) + 1 = 13.
+    db_pool_size: int = Field(default=5, ge=1)
 
     # Auth
     jwt_secret: str = DEV_JWT_SECRET
@@ -41,7 +51,7 @@ class Settings(BaseSettings):
     seed_password: str = ""
 
     @model_validator(mode="after")
-    def _require_real_secrets_outside_dev(self) -> "Settings":
+    def _refuse_dev_settings_outside_dev(self) -> "Settings":
         # "JWT_SECRET=" in .env means "not set", never "empty key".
         if not self.jwt_secret.strip():
             self.jwt_secret = DEV_JWT_SECRET
@@ -55,6 +65,15 @@ class Settings(BaseSettings):
         ):
             if value == dev_value or len(value) < 32:
                 raise ValueError(f"Set {name} to a random string of 32+ characters in production.")
+        if self.database_url == DEV_DATABASE_URL:
+            raise ValueError("Set DATABASE_URL to the production database.")
+        if ":6543/" in self.database_url:
+            # Everything would seem to work, except that LISTEN hears nothing.
+            raise ValueError("DATABASE_URL must use port 5432 (session mode), not 6543.")
+        if "sslmode=" not in self.database_url:
+            # The driver's default ("prefer") silently falls back to an unencrypted connection.
+            separator = "&" if "?" in self.database_url else "?"
+            self.database_url += f"{separator}sslmode=require"
         return self
 
     @property

@@ -110,7 +110,11 @@ def load_cli():
 def test_cli_refuses_production(monkeypatch: pytest.MonkeyPatch):
     cli = load_cli()
     prod = Settings(
-        app_env="prod", jwt_secret="x" * 40, internal_secret="y" * 40, seed_password=PASSWORD
+        app_env="prod",
+        jwt_secret="x" * 40,
+        internal_secret="y" * 40,
+        database_url="postgresql://u:p@db.example.com:5432/postgres",
+        seed_password=PASSWORD,
     )
     monkeypatch.setattr(cli, "get_settings", lambda: prod)
     monkeypatch.setattr("sys.argv", ["seed_dev.py"])
