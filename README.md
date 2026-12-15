@@ -322,6 +322,7 @@ Members never hear about someone else's task, not even its id. A change without 
 | Server, logged in | `{"type":"ready"}`: now refetch, to catch up on anything missed |
 | Server, per change | `{"type":"change","topic":...}` plus `team_id`, `event_id`, `task_id` where they apply |
 | Server, after 25 s of silence | `{"type":"ping"}` |
+| Server, just before it closes the socket | `{"type":"bye","code":4401}`: the close code below, because Render's proxy loses the real one |
 
 | Close code | Meaning | Client should |
 |---|---|---|

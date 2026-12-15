@@ -15,7 +15,11 @@ export type Change = {
   task_id?: string;
 };
 
-type ServerMessage = { type: "ready" } | { type: "ping" } | ({ type: "change" } & Change);
+type ServerMessage =
+  | { type: "ready" }
+  | { type: "ping" }
+  | { type: "bye"; code: number }
+  | ({ type: "change" } & Change);
 
 export type LiveOptions = {
   url: string;
@@ -111,6 +115,11 @@ export class LiveConnection {
       this.options.onLive(true);
     } else if (message.type === "change") {
       this.options.onChange(message);
+    } else if (message.type === "bye") {
+      // The server is closing, and says why here too: the host's proxy can lose the close code.
+      // Don't wait for the close itself (drop() makes onclose ignore this socket).
+      this.drop();
+      this.handleClose(message.code);
     }
   }
 

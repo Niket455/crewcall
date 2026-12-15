@@ -28,6 +28,7 @@ from app.realtime.messages import TeamAudience, Topic
 from app.realtime.publish import CHANNEL, publish
 from app.security import create_access_token
 
+SERVICE_RESTART = 1012
 WAIT = 10  # seconds before a test gives up on something that should be immediate
 
 
@@ -100,12 +101,17 @@ async def receive(socket: ClientConnection) -> dict:
 
 
 async def close_code(socket: ClientConnection) -> int:
-    """Wait for the server to close the socket; returns its code."""
+    """Wait for the server to close the socket; returns its code. Checks that the last message
+    announced the same code, for clients behind a proxy that loses the close."""
+    last = None
     with pytest.raises(ConnectionClosed) as closed:
         async with asyncio.timeout(WAIT):
             while True:
-                await socket.recv()
-    return closed.value.rcvd.code
+                last = json.loads(await socket.recv())
+    code = closed.value.rcvd.code
+    if code != SERVICE_RESTART:  # sent by uvicorn itself when it stops
+        assert last == {"type": "bye", "code": code}
+    return code
 
 
 async def log_in(socket: ClientConnection, token: str) -> None:

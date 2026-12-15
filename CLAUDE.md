@@ -254,8 +254,16 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     join codes or log out everywhere. `seed_dev.py` keeps refusing prod. Never reuse the local
     `SEED_PASSWORD` in public. Block public sign-ups on the demo email domain.
   - Creating the accounts and entering the secrets is Niket's part, not Claude's.
-  - Live checks: login and refresh, a live change between two people, a reminder from pg_cron
-    exactly once, a redeploy ("Reconnecting…" clears), a cold start.
+  - Slice 2 (online since 2026-12-15, link not shared): web `https://crewcall-omega.vercel.app`,
+    API `https://crewcall-api-wjbf.onrender.com`, Supabase Postgres 17.12, both cron jobs running.
+    `backend/scripts/live_check.py` passed 14 of 14 (login, refresh rotation and reuse, a live
+    change, a reminder exactly once). It makes two accounts on the live site and prints the SQL
+    that removes them: ask Niket before each run.
+  - Found live: the close code of a WebSocket never arrives through Render (clients saw 1006 after
+    20 s; the same command is fine locally, so probably their proxy). The server now says
+    `{"type":"bye","code"}` first and the web client acts on that. Confirm it once deployed. Also,
+    config refuses a `DATABASE_URL` without exactly one `@`.
+  - Still to check live: the goodbye message, a redeploy ("Reconnecting…" clears), a cold start.
 - **Local state (2026-12-15).** The untracked handbook PDF in the repo root is Niket's; never
   commit it.
   - Browser state: the in-app browser is signed in as `mohan@seed.example.com` (seed helper,

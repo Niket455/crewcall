@@ -56,6 +56,17 @@ Keep this the **only** free service in the Render workspace. Staying awake takes
    the SQL editor. Don't commit the edited copy.
 4. After two minutes, run the "Check it" queries at the bottom of that file. Expect `200`.
 
+## 5. Check it
+
+From `backend/`, with the dev requirements installed:
+
+```
+python scripts/live_check.py --web https://<vercel host> --api https://<render host>
+```
+
+It takes about five minutes: two throwaway people sign up, share a task, and wait for one reminder.
+It deletes their workspace and prints the SQL that removes the two accounts.
+
 ## Afterwards
 
 - **API:** a push to `main` that changes `backend/` deploys once CI is green. Migrations run during
@@ -72,6 +83,7 @@ Keep this the **only** free service in the Render workspace. Staying awake takes
 | You see | Likely cause |
 |---|---|
 | Render build fails at `alembic` | Wrong `DATABASE_URL`: password, port, or the IPv6-only direct address |
+| "must contain exactly one @" | The database password has a symbol in it: reset it to letters and digits |
 | "Set DATABASE_URL..." or "must use port 5432" | The API refuses a development or transaction-mode address |
 | Web app loads, but every action fails | `API_URL` is wrong or ends with a slash; fix it and redeploy |
 | Works, but changes take a minute to show | `NEXT_PUBLIC_WS_URL` was missing at build time |

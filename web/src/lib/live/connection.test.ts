@@ -114,6 +114,20 @@ describe("LiveConnection", () => {
     expect(JSON.parse(FakeSocket.last.sent[0]).token).toBe("token-2");
   });
 
+  it("acts on the server's goodbye without waiting for the close, and only once", async () => {
+    await goLive();
+    const old = FakeSocket.last;
+    old.receive({ type: "bye", code: 4401 });
+    await settle();
+    expect(onLive).toHaveBeenLastCalledWith(false);
+    expect(getToken).toHaveBeenLastCalledWith(true);
+    expect(old.closedByUs).toBe(true);
+    expect(FakeSocket.all).toHaveLength(2);
+    old.serverCloses(1006); // the proxy finally drops the old one
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
   it("does not hammer the server when a new token is refused too", async () => {
     await goLive();
     FakeSocket.last.serverCloses(4401);

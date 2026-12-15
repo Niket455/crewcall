@@ -67,6 +67,12 @@ class Settings(BaseSettings):
                 raise ValueError(f"Set {name} to a random string of 32+ characters in production.")
         if self.database_url == DEV_DATABASE_URL:
             raise ValueError("Set DATABASE_URL to the production database.")
+        if self.database_url.count("@") != 1:
+            # An "@" in the password ends it too early: the rest is taken for the host name, and
+            # the connection error then prints it.
+            raise ValueError(
+                "DATABASE_URL must contain exactly one @. Use a password of letters and digits."
+            )
         if ":6543/" in self.database_url:
             # Everything would seem to work, except that LISTEN hears nothing.
             raise ValueError("DATABASE_URL must use port 5432 (session mode), not 6543.")

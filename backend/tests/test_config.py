@@ -23,6 +23,12 @@ def test_production_refuses_the_transaction_mode_port() -> None:
         prod(POOLER.replace(":5432/", ":6543/"))
 
 
+def test_an_at_sign_in_the_password_is_refused_without_showing_it() -> None:
+    with pytest.raises(ValueError, match="exactly one @") as error:
+        prod(POOLER.replace(":pw@", ":my@secret@"))
+    assert "secret@" not in str(error.value)
+
+
 def test_production_requires_encryption_to_the_database() -> None:
     settings = prod(POOLER)
     assert settings.sqlalchemy_url.endswith("/postgres?sslmode=require")

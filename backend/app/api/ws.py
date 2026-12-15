@@ -7,6 +7,9 @@ Protocol (JSON text messages):
   catch up on anything it missed while disconnected.
 - Then {"type": "change", "topic": ..., ids} per change, and {"type": "ping"} when it is quiet,
   so a phone can tell a silent connection from a dead one.
+- {"type": "bye", "code": ...} just before the server closes the socket, with the CloseCode it
+  closes with. Said twice because Render's proxy loses the close itself: clients behind it saw
+  nothing for 20 s and then a broken connection (1006), with no hint that they need a new token.
 - The socket closes when the access token expires (CloseCode.UNAUTHENTICATED): refresh, reconnect.
 
 No Origin check: the token is sent by our own code, never attached by the browser like a cookie,
@@ -125,4 +128,5 @@ async def _close(websocket: WebSocket, code: CloseCode) -> None:
     # The client may already be gone, or too slow to answer the goodbye.
     with contextlib.suppress(RuntimeError, WebSocketDisconnect, TimeoutError):
         async with asyncio.timeout(CLOSE_TIMEOUT):
+            await websocket.send_text(f'{{"type":"bye","code":{code.value}}}')
             await websocket.close(code)
