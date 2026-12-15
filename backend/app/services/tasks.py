@@ -21,7 +21,7 @@ from app.models import (
 )
 from app.risk import Risk, risk_condition
 from app.schemas.events import TaskCreate
-from app.services import activity
+from app.services import activity, announce
 from app.services.access import EventAccess, get_event_access, get_task_access
 from app.timeutil import to_utc
 
@@ -81,6 +81,7 @@ async def create_task(
         title=task.title,
         assignee_id=task.assignee_id,
     )
+    await announce.task_changed(session, event.team_id, task)
     await session.commit()
     return task
 
@@ -155,11 +156,17 @@ async def update_task(
     if changes.get("due_at") is not None:
         changes["due_at"] = to_utc(changes["due_at"], access.event.timezone)
 
-    _log_task_changes(session, user, task, access, activity.diff(task, changes))
+    changed = activity.diff(task, changes)
+    previous_assignee = task.assignee_id
+    _log_task_changes(session, user, task, access, dict(changed))
     if "status" in changes:
         _apply_status(task, changes.pop("status"))
     for field, value in changes.items():
         setattr(task, field, value)
+    if changed:
+        await announce.task_changed(
+            session, access.team_id, task, previous_assignee=previous_assignee
+        )
     await session.commit()
     return task
 
@@ -202,5 +209,6 @@ async def delete_task(session: AsyncSession, user: User, task_id: uuid.UUID) -> 
         task_id=task.id,  # no FK on activity_log.task_id, so this survives the delete
         title=task.title,
     )
+    await announce.task_changed(session, access.team_id, task)
     await session.delete(task)
     await session.commit()

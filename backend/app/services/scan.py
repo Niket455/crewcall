@@ -17,6 +17,7 @@ Who is told (decided in the Phase 2 design):
 - Unassigned tasks get no reminders; the dashboard shows them as at risk instead.
 """
 
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import ColumnElement, Select, func, literal, select, union
@@ -33,6 +34,7 @@ from app.models import (
     TeamMember,
     TeamRole,
 )
+from app.services import announce
 
 # Any fixed number, unique to this job: pg_try_advisory_xact_lock(SCAN_LOCK_ID) lets one scan run
 # at a time. A second scan that starts while one is running skips instead of repeating the work.
@@ -92,7 +94,8 @@ def dedupe_key_sql(kind: NotificationKind, task_id, user_id, due_at) -> ColumnEl
     return func.concat_ws(":", literal(kind.value), task_id, user_id, due_utc)
 
 
-async def _insert(session: AsyncSession, kind: NotificationKind, now: datetime) -> int:
+async def _insert(session: AsyncSession, kind: NotificationKind, now: datetime) -> list[uuid.UUID]:
+    """Insert the reminders of one kind. Returns who got one, once per new reminder."""
     rows = _recipients(kind, now).subquery()
     source = select(
         # The id is made per row in Postgres. Left out, SQLAlchemy would fill in its Python
@@ -108,9 +111,9 @@ async def _insert(session: AsyncSession, kind: NotificationKind, now: datetime) 
         insert(Notification)
         .from_select(["id", "user_id", "task_id", "kind", "due_at", "dedupe_key"], source)
         .on_conflict_do_nothing(index_elements=["dedupe_key"])
-        .returning(Notification.id)  # only rows actually inserted come back, never conflicts
+        .returning(Notification.user_id)  # only rows actually inserted come back, never conflicts
     )
-    return len((await session.execute(statement)).all())
+    return list(await session.scalars(statement))
 
 
 async def run_scan(session: AsyncSession, now: datetime) -> dict[str, int] | None:
@@ -118,8 +121,11 @@ async def run_scan(session: AsyncSession, now: datetime) -> dict[str, int] | Non
     another scan holds the lock (that scan does the same work)."""
     if not await session.scalar(select(func.pg_try_advisory_xact_lock(SCAN_LOCK_ID))):
         return None
-    counts = {kind.value: await _insert(session, kind, now) for kind in NotificationKind}
+    told = {kind.value: await _insert(session, kind, now) for kind in NotificationKind}
+    await announce.notifications_changed(
+        session, [user for users in told.values() for user in users]
+    )
     # No activity_log entry: notifications are system output, not a team member's action
     # (an agreed exception to "every write calls activity.record").
     await session.commit()  # also releases the advisory lock (it is per transaction)
-    return counts
+    return {kind: len(users) for kind, users in told.items()}

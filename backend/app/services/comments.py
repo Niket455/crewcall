@@ -7,22 +7,22 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ForbiddenError, NotFoundError
-from app.models import Comment, User
-from app.services import activity
+from app.models import Comment, Task, User
+from app.services import activity, announce
 from app.services.access import EventAccess, get_task_access
 
 
 async def _comment_access(
     session: AsyncSession, user: User, comment_id: uuid.UUID
-) -> tuple[Comment, EventAccess]:
+) -> tuple[Comment, Task, EventAccess]:
     comment = await session.get(Comment, comment_id)
     if comment is None:
         raise NotFoundError("Comment not found")
     try:
-        _, access = await get_task_access(session, comment.task_id, user)
+        task, access = await get_task_access(session, comment.task_id, user)
     except NotFoundError:
         raise NotFoundError("Comment not found") from None
-    return comment, access
+    return comment, task, access
 
 
 async def add_comment(
@@ -41,6 +41,7 @@ async def add_comment(
         task_id=task.id,
         comment_id=comment.id,
     )
+    await announce.comment_changed(session, access.team_id, task)
     await session.commit()
     return comment, user
 
@@ -61,20 +62,22 @@ async def list_comments(
 async def edit_comment(
     session: AsyncSession, user: User, comment_id: uuid.UUID, body: str
 ) -> tuple[Comment, User]:
-    comment, _ = await _comment_access(session, user, comment_id)
+    comment, task, access = await _comment_access(session, user, comment_id)
     if comment.author_id != user.id:
         raise ForbiddenError("You can only edit your own comments")
     if comment.body != body:
         comment.body = body
         comment.edited_at = datetime.now(UTC)
+        await announce.comment_changed(session, access.team_id, task)
     await session.commit()
     return comment, user
 
 
 async def delete_comment(session: AsyncSession, user: User, comment_id: uuid.UUID) -> None:
-    comment, access = await _comment_access(session, user, comment_id)
+    comment, task, access = await _comment_access(session, user, comment_id)
     # Authors may delete their own; planners may delete any (moderation).
     if comment.author_id != user.id and not access.team.is_planner:
         raise ForbiddenError("You can only delete your own comments")
+    await announce.comment_changed(session, access.team_id, task)
     await session.delete(comment)
     await session.commit()

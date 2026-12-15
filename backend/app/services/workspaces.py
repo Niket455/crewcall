@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ConflictError, ForbiddenError
 from app.models import MemberStatus, Team, TeamMember, TeamRole, User, Workspace
-from app.services import activity
+from app.services import activity, announce
 from app.services.access import (
     TeamAccess,
     get_team_access,
@@ -39,6 +39,8 @@ async def unique_join_code(session: AsyncSession) -> str:
 async def create_workspace(session: AsyncSession, user: User, name: str) -> Workspace:
     workspace = Workspace(name=name, owner_id=user.id)
     session.add(workspace)
+    await session.flush()  # assigns workspace.id
+    await announce.workspace_changed(session, workspace)
     await session.commit()
     return workspace
 
@@ -78,6 +80,7 @@ async def create_team(
     )
     session.add(membership)
     activity.record(session, team_id=team.id, actor=user, action="team.created", name=team.name)
+    await announce.team_changed(session, team.id, person=user.id)
     await session.commit()
     return TeamAccess(team=team, workspace=workspace, membership=membership, user_id=user.id)
 
@@ -113,7 +116,9 @@ async def rename_workspace(
     session: AsyncSession, user: User, workspace_id: uuid.UUID, name: str
 ) -> Workspace:
     workspace = await _owned_workspace(session, user, workspace_id)
-    workspace.name = name
+    if workspace.name != name:
+        workspace.name = name
+        await announce.workspace_changed(session, workspace)
     await session.commit()
     return workspace
 
@@ -122,6 +127,7 @@ async def delete_workspace(session: AsyncSession, user: User, workspace_id: uuid
     """Deletes everything in it: teams, memberships, events, tasks, comments, history.
     The client must confirm before calling this."""
     workspace = await _owned_workspace(session, user, workspace_id)
+    await announce.workspace_changed(session, workspace)
     await session.delete(workspace)
     await session.commit()
 
@@ -139,6 +145,7 @@ async def rename_team(
         activity.record(
             session, team_id=team_id, actor=user, action="team.renamed", **{"from": old, "to": name}
         )
+        await announce.team_changed(session, team_id)
     await session.commit()
     return access
 
@@ -148,5 +155,6 @@ async def delete_team(session: AsyncSession, user: User, team_id: uuid.UUID) -> 
     access = await get_team_access(session, team_id, user)
     if not access.is_owner:
         raise ForbiddenError("Only the workspace owner can delete teams")
+    await announce.team_deleted(session, team_id)
     await session.delete(access.team)
     await session.commit()

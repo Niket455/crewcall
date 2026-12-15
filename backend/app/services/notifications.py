@@ -25,6 +25,7 @@ from app.models import (
     TeamRole,
     User,
 )
+from app.services import announce
 
 
 def _visible(user: User, query: Select) -> Select:
@@ -82,6 +83,7 @@ async def mark_read(
     notification, task, event = row
     if notification.read_at is None:  # idempotent: keep the first read time
         notification.read_at = func.now()
+        await announce.notifications_changed(session, [user.id])
         await session.commit()
         await session.refresh(notification, ["read_at"])
     return notification, task, event
@@ -94,5 +96,7 @@ async def mark_all_read(session: AsyncSession, user: User) -> int:
         .where(Notification.user_id == user.id, Notification.read_at.is_(None))
         .values(read_at=func.now())
     )
+    if result.rowcount:
+        await announce.notifications_changed(session, [user.id])
     await session.commit()
     return result.rowcount

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ConflictError, ForbiddenError, NotFoundError
 from app.models import Event, MemberStatus, Task, Team, TeamMember, TeamRole, User, Workspace
-from app.services import activity
+from app.services import activity, announce
 from app.services.access import TeamAccess, get_team_access
 from app.services.workspaces import unique_join_code
 
@@ -53,6 +53,7 @@ async def join_team(
     activity.record(
         session, team_id=team.id, actor=user, action="member.join_requested", user_id=user.id
     )
+    await announce.join_request_changed(session, team.id, user.id)
     await session.commit()
     return membership, team, workspace
 
@@ -106,6 +107,7 @@ async def approve_member(
     activity.record(
         session, team_id=team_id, actor=user, action="member.approved", user_id=target.user_id
     )
+    await announce.team_changed(session, team_id, person=target.user_id)
     await session.commit()
     return target, await session.get(User, target.user_id)
 
@@ -135,6 +137,7 @@ async def change_role(
             user_id=target.user_id,
             **{"from": target.role, "to": role},
         )
+        await announce.team_changed(session, team_id, person=target.user_id)
     target.role = role
     await session.commit()
     return target, await session.get(User, target.user_id)
@@ -162,7 +165,7 @@ async def remove_member(
 
     # Keep "assignee is an approved member" true: their tasks in this team go back to unassigned
     # (visible to planners for reassignment), in the same transaction as the removal.
-    await session.execute(
+    unassigned = await session.execute(
         update(Task)
         .where(
             Task.assignee_id == target.user_id,
@@ -179,6 +182,12 @@ async def remove_member(
         (False, False): "member.removed",
     }[(leaving, pending)]
     activity.record(session, team_id=team_id, actor=user, action=action, user_id=target.user_id)
+    if pending:
+        await announce.join_request_changed(session, team_id, target.user_id)
+    else:
+        await announce.team_changed(session, team_id, person=target.user_id)
+    if unassigned.rowcount:
+        await announce.tasks_unassigned(session, team_id)
     await session.delete(target)
     await session.commit()
 
@@ -188,5 +197,6 @@ async def rotate_join_code(session: AsyncSession, user: User, team_id: uuid.UUID
     access = await get_team_access(session, team_id, user, planner=True)
     access.team.join_code = await unique_join_code(session)
     activity.record(session, team_id=team_id, actor=user, action="team.join_code_rotated")
+    await announce.join_code_changed(session, team_id)
     await session.commit()
     return access

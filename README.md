@@ -55,7 +55,8 @@ A complete REST API for:
 backend/          FastAPI app
   app/            application code
     api/          routes (thin) and shared dependencies (deps.py: session, current user)
-    services/     business logic; access.py holds every permission check
+    services/     business logic; access.py holds every permission check, announce.py every
+                  "who hears about this change" rule
     schemas/      Pydantic request/response models
     models/       SQLAlchemy tables
     realtime/     live updates: publish (NOTIFY), listener (LISTEN), hub (open sockets)
@@ -277,11 +278,11 @@ hides it.
 
 ## Live updates (WebSocket)
 
-**State:** the plumbing works end to end; the services don't publish changes yet and the web app
-still polls every minute.
+**State:** the backend announces every change. The web app doesn't listen yet and still polls every
+minute.
 
 ```
-service -> publish() -> Postgres NOTIFY (on commit) -> listener -> hub -> /ws sockets
+service -> announce.*() -> publish() -> Postgres NOTIFY (on commit) -> listener -> hub -> /ws sockets
 ```
 
 - **Messages say what changed, never the data:** `{"type":"change","topic":"task","task_id":...}`.
@@ -292,6 +293,21 @@ service -> publish() -> Postgres NOTIFY (on commit) -> listener -> hub -> /ws so
   with no Redis. It needs a direct or session-mode connection (Supabase port 5432, not 6543).
 - **Who hears it** is decided at delivery from the current team membership, so someone removed a
   moment ago is already out.
+- **The rules** are all in `services/announce.py`, each with a test. A guard test fails if a
+  service saves something without announcing it.
+
+| Change | Topic | Who hears it |
+|---|---|---|
+| Task created, edited, moved, reassigned, deleted | `task` | Planners, the assignee, and whoever had it before |
+| Comment added, edited, deleted | `comment` | Planners and the assignee |
+| Event or function created, edited, deleted | `event` | The whole team |
+| Approval, role change, removal, rename | `team` | The whole team and the person affected |
+| Join request made, cancelled, declined; new join code | `team` | Planners (and the person asking) |
+| Team or workspace deleted, workspace renamed | `team` | Everyone on its teams, and people waiting to join |
+| Reminder created, or read on another device | `notification` | That person only |
+
+Members never hear about someone else's task, not even its id. A change without an id means
+"several": a `task` change with only a `team_id` says some of that team's tasks changed.
 
 `GET /ws` protocol (JSON text):
 

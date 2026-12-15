@@ -195,12 +195,14 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     refused, so an open socket always means live. Recipients are read from team membership at
     delivery. Never hold `SessionDep` in a WebSocket (it keeps a pool connection for its lifetime).
     `tests/test_ws.py` commits for real and truncates the test DB; all other tests roll back.
-  - Slice 2 next: publish from every write + the scan, one test per audience rule.
-    `task`: planners + old and new assignee. `comment`: planners + assignee. `event` (and
-    functions): whole team. `team`: join requests -> planners + requester; others -> whole team +
-    the affected user. `notification` (scan, mark read): that user. Include the writes with no
-    activity entry: comment edit/delete, team and workspace delete, workspace rename. Deletes
-    need their audience collected before the rows go.
+  - Slice 2 done: every write and the scan announce their change. All audience rules are in
+    `app/services/announce.py` (table in README); tests in `tests/test_announce.py` (`heard`
+    fixture records payloads and resolves recipients), incl. a guard that every service function
+    with a `session.commit()` also calls `announce.` (auth.py exempt). No-op saves are silent.
+    For slice 3: a missing id means "several" (`task` with only `team_id` = refresh all event
+    boards; `team` without `team_id` = refresh all teams and workspaces). `task`, `event` and
+    `team` changes must also refresh `notificationKeys.all`: reassigning, deleting or leaving
+    hides old alerts, and no `notification` message is sent for that.
   - Slice 3: web client (one socket per tab, `NEXT_PUBLIC_WS_URL` straight to FastAPI because
     Vercel rewrites aren't confirmed to carry WebSockets), topic -> query keys, fallback. Live:
     poll every 5 min (at-risk moves with the clock); not live: 60 s, now also the task board.
@@ -251,6 +253,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 - Permission checks only via `app/services/access.py`.
 - Every write calls `activity.record(...)` before commit. Exceptions: the scan's notification
   inserts and marking notifications read (system output / personal inbox state).
+- Every write also calls one of `app/services/announce.py`'s functions before commit (live
+  updates). Deletes announce before the row goes.
 - Models: `UUIDPrimaryKeyMixin` and `TimestampMixin` (from `app/models/base.py`, which also sets
   `eager_defaults`); enums via `text_enum` (VARCHAR + CHECK, not native ENUM). Export new models
   in `app/models/__init__.py`.

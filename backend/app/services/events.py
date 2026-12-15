@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.errors import InvalidInputError
 from app.models import Event, Function, User
 from app.schemas.events import EventCreate, FunctionCreate
-from app.services import activity
+from app.services import activity, announce
 from app.services.access import (
     EventAccess,
     get_event_access,
@@ -47,6 +47,7 @@ async def create_event(
         event_id=event.id,
         name=event.name,
     )
+    await announce.event_changed(session, team_id, event.id)
     await session.commit()
     return event
 
@@ -83,6 +84,7 @@ async def update_event(
             event_id=event.id,
             changes=changed,
         )
+        await announce.event_changed(session, event.team_id, event.id)
     for field, value in changes.items():
         setattr(event, field, value)
     await session.commit()
@@ -101,6 +103,7 @@ async def delete_event(session: AsyncSession, user: User, event_id: uuid.UUID) -
         deleted_event_id=event.id,
         name=event.name,
     )
+    await announce.event_changed(session, event.team_id, event.id)
     await session.delete(event)  # functions and tasks go with it (ON DELETE CASCADE)
     await session.commit()
 
@@ -137,6 +140,7 @@ async def create_function(
         function_id=function.id,
         name=function.name,
     )
+    await announce.event_changed(session, access.team_id, event_id)
     await session.commit()
     return function
 
@@ -172,6 +176,7 @@ async def update_function(
             function_id=function.id,
             changes=changed,
         )
+        await announce.event_changed(session, access.team_id, function.event_id)
     for field, value in changes.items():
         setattr(function, field, value)
     await session.commit()
@@ -189,5 +194,6 @@ async def delete_function(session: AsyncSession, user: User, function_id: uuid.U
         function_id=function.id,
         name=function.name,
     )
+    await announce.event_changed(session, access.team_id, function.event_id)
     await session.delete(function)  # its tasks stay, moved to event level (ON DELETE SET NULL)
     await session.commit()

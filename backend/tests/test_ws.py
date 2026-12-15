@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+import httpx2
 import pytest
 import uvicorn
 from sqlalchemy import text
@@ -141,6 +142,20 @@ async def test_a_committed_change_reaches_the_right_people(live) -> None:
         assert await receive(planner) == for_team
         # The member's first message is the second change: the planners-only one never arrived.
         assert await receive(m) == for_team
+
+
+async def test_a_planners_change_through_the_api_reaches_a_member(live) -> None:
+    body = {"name": "Dinner", "timezone": "UTC", "starts_on": "2027-03-01", "ends_on": "2027-03-01"}
+    headers = {"Authorization": f"Bearer {create_access_token(live.planner_id)}"}
+    base_url = live.url.replace("ws://", "http://").removesuffix("/ws")
+    async with (
+        socket_for(live, live.member_id) as socket,
+        httpx2.AsyncClient(base_url=base_url) as client,
+    ):
+        created = await client.post(f"/teams/{live.team_id}/events", json=body, headers=headers)
+        assert created.status_code == 201, created.text
+        change = await receive(socket)
+        assert (change["topic"], change["event_id"]) == ("event", created.json()["id"])
 
 
 async def test_a_rolled_back_change_is_never_announced(live) -> None:
