@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -47,8 +48,14 @@ def create_access_token(user_id: uuid.UUID, now: datetime | None = None) -> str:
     return jwt.encode(claims, settings.jwt_secret, algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> uuid.UUID:
-    """Return the user id inside a valid access token, or raise InvalidTokenError."""
+@dataclass(frozen=True)
+class AccessToken:
+    user_id: uuid.UUID
+    expires_at: datetime
+
+
+def read_access_token(token: str) -> AccessToken:
+    """Return what a valid access token says, or raise InvalidTokenError."""
     try:
         # algorithms is pinned: never trust the token's own header to pick it ("alg: none" attack)
         claims = jwt.decode(
@@ -59,9 +66,17 @@ def decode_access_token(token: str) -> uuid.UUID:
         )
         if claims.get("type") != "access":
             raise InvalidTokenError("not an access token")
-        return uuid.UUID(claims["sub"])
+        return AccessToken(
+            user_id=uuid.UUID(claims["sub"]),
+            expires_at=datetime.fromtimestamp(claims["exp"], UTC),
+        )
     except (jwt.PyJWTError, ValueError) as exc:
         raise InvalidTokenError(str(exc)) from exc
+
+
+def decode_access_token(token: str) -> uuid.UUID:
+    """Return the user id inside a valid access token, or raise InvalidTokenError."""
+    return read_access_token(token).user_id
 
 
 def new_refresh_token() -> str:

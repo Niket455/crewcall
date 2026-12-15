@@ -64,7 +64,7 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
 - AI output is validated with Pydantic and shown as a draft; only the planner's approval saves it.
 - Every query is scoped by workspace/team membership; permission tests cover each rule.
 
-## Phases (build order: 0, 1, 2, 3, 5, 4, 6, 7, then 8, 9)
+## Phases (build order: 0, 1, 2, 3, 4, then 5, 6, 7 (order to confirm), then 8, 9)
 0. Foundations: monorepo (`backend/`, `web/`), Docker Compose Postgres, `.env.example`, ruff, pytest, CI, requirements files, README.
 1. Core backend: auth (access + refresh tokens), workspaces, teams, join + approval, events/functions/tasks, comments, activity log, permission tests.
 2. Time engine: `/internal/scan` + pg_cron, reminders, at-risk, notifications with dedupe.
@@ -185,15 +185,37 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
     Slice 4/5/6 test data can be deleted, but only once Niket says so.
   - Dev servers: `.claude/launch.json` configs "api" and "web"; Docker must be running. If
     another session already runs `next dev` in `web/`, a second one refuses to start: use :3000.
+- **Phase 4 (real-time): in progress.** Design approved by Niket (2026-12-15):
+  - Hints, not data: `{"type":"change","topic",ids}`; clients refetch via REST. Flow: service ->
+    `publish()` (pg NOTIFY `crewcall_changes`, before commit) -> `Listener` -> `Hub` -> `/ws`.
+    Code in `app/realtime/` + `app/api/ws.py`. LISTEN needs Supabase port 5432, never 6543.
+  - Slice 1 done (plumbing only, nothing publishes yet). First message logs in; close codes:
+    4401 token bad/expired, 4429 over 10 sockets per user, 1013 listener down or slow client,
+    1012 server stopping, 1008 protocol error. Listener down = all sockets closed and new ones
+    refused, so an open socket always means live. Recipients are read from team membership at
+    delivery. Never hold `SessionDep` in a WebSocket (it keeps a pool connection for its lifetime).
+    `tests/test_ws.py` commits for real and truncates the test DB; all other tests roll back.
+  - Slice 2 next: publish from every write + the scan, one test per audience rule.
+    `task`: planners + old and new assignee. `comment`: planners + assignee. `event` (and
+    functions): whole team. `team`: join requests -> planners + requester; others -> whole team +
+    the affected user. `notification` (scan, mark read): that user. Include the writes with no
+    activity entry: comment edit/delete, team and workspace delete, workspace rename. Deletes
+    need their audience collected before the rows go.
+  - Slice 3: web client (one socket per tab, `NEXT_PUBLIC_WS_URL` straight to FastAPI because
+    Vercel rewrites aren't confirmed to carry WebSockets), topic -> query keys, fallback. Live:
+    poll every 5 min (at-risk moves with the clock); not live: 60 s, now also the task board.
+    Refetch all on `ready`; hold hints while a mutation is in flight.
+  - Slice 4: typed text survives refreshes, open task deleted/reassigned message, "Reconnecting…"
+    after ~10 s, two-person browser check, docs.
 - **Phase 5 (AI layer): skipped for now** (Niket's decision, 2026-12-15). It is the project's
   headline ("AI engineering on top of a solid backend"), so it comes back later, not never. When
   it does: start with a design proposal (LLM wrapper, Gemini free tier, jobs table, prompt
   versioning, eval suite) for Niket's approval before code.
-- **Handover (2026-12-15): next phase not chosen yet.** Ask Niket first; don't start building.
+- **Handover (2026-12-15).** Niket chose B (Phase 4), see above; A (deploy) is still to come.
   - State: Phases 0-3 done. Everything is pushed: `main` == `origin/main` at `ca02630`, CI green.
     Locally: 180 backend tests, 98 web tests, lint, typecheck and build pass. The untracked
     handbook PDF in the repo root is Niket's; never commit it.
-  - The choice on the table (Claude recommended A):
+  - The choice that was on the table, kept for its deploy notes:
     - **A. Phase 7, deploy now.** A live link is the biggest portfolio win, and the untried parts
       are risky: Supabase Postgres + pg_cron calling `/internal/scan` (`infra/supabase/cron.sql`,
       pg_net + Vault, never applied yet), Render free-tier cold starts (the scan every minute is
@@ -246,6 +268,8 @@ Plus: Comment, ActivityLog, Notification (dedupe_key), Job, AIGeneration (prompt
   `docker compose up -d` from the repo root. `.env` exists locally (copied from `.env.example`).
 - `gh` is signed in. Use `gh run list` / `gh run watch` to check CI after a push.
 - Start uvicorn with `--reload` on Windows (psycopg async needs the selector event loop).
+- When uvicorn is started from Claude's tools, `--reload` logs "Reloading..." but never restarts
+  the worker, so :8000 keeps serving old code. Stop and start it after backend changes.
 - PowerShell 5.1 mangles double quotes in `git commit -m` here-strings. Write the message to a
   file and use `git commit -F <file>`.
 - Workflow: commit or push only when Niket asks. Commit messages end with a `Co-Authored-By` line.

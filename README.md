@@ -7,7 +7,7 @@ detection and AI-drafted plans.
 > **Status:** Phases 0-3 are done: the API (auth, teams, events, tasks, comments, activity log),
 > the time engine (reminders, at-risk detection, notifications) and the web app (sign-in, teams,
 > a day-by-day timeline, the task board, My Tasks, the planner dashboard and the Alerts bell),
-> all tested against real Postgres. Next: Phase 5, the AI layer.
+> all tested against real Postgres. In progress: Phase 4, live updates over WebSockets.
 > See [CLAUDE.md](CLAUDE.md) for the full plan and the design rules.
 
 ## What works today
@@ -32,14 +32,11 @@ A complete REST API for:
 | 1 | Core backend: auth, teams, events/tasks, comments, activity log | ✅ Done |
 | 2 | Time engine: scheduled scan, reminders, at-risk tasks, notifications | ✅ Done |
 | 3 | Web app (Next.js): dashboard, timeline, task board, My Tasks, alerts | ✅ Done |
-| 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned |
-| 4 | Real-time updates (WebSockets, polling fallback) | Planned |
+| 4 | Real-time updates (WebSockets, polling fallback) | In progress |
+| 5 | AI layer: plan generator with review, daily briefing, task from a sentence | Planned, after 4 |
 | 6 | Hardening: rate limits, pagination, indexes, logging, security tests | Planned |
 | 7 | Ship: deploy, demo data (a 3-day wedding), demo video | Planned |
 | 8 | Mobile app (Expo) with push notifications | Later |
-
-Phases run in the order 0, 1, 2, 3, 5, 4, 6, 7: the AI layer comes before real-time because it
-matters more to the product.
 
 ## Stack
 
@@ -61,6 +58,7 @@ backend/          FastAPI app
     services/     business logic; access.py holds every permission check
     schemas/      Pydantic request/response models
     models/       SQLAlchemy tables
+    realtime/     live updates: publish (NOTIFY), listener (LISTEN), hub (open sockets)
     security.py   password hashing and tokens
     errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
     timeutil.py   reads times without an offset in the event's timezone
@@ -277,6 +275,43 @@ app can word the time itself (the web app says "Late · Was due Today, 3:00 pm")
 while you can still see its task: leaving the team, being demoted, or the task being reassigned
 hides it.
 
+## Live updates (WebSocket)
+
+**State:** the plumbing works end to end; the services don't publish changes yet and the web app
+still polls every minute.
+
+```
+service -> publish() -> Postgres NOTIFY (on commit) -> listener -> hub -> /ws sockets
+```
+
+- **Messages say what changed, never the data:** `{"type":"change","topic":"task","task_id":...}`.
+  The client refetches through the normal API, so permissions stay in one place and a lost or
+  repeated message does no harm. Topics: `task`, `comment`, `event`, `team`, `notification`.
+- **Postgres NOTIFY** is part of the transaction: a rolled-back change is never announced, and a
+  client that refetches always sees the new data. It also works with several server processes,
+  with no Redis. It needs a direct or session-mode connection (Supabase port 5432, not 6543).
+- **Who hears it** is decided at delivery from the current team membership, so someone removed a
+  moment ago is already out.
+
+`GET /ws` protocol (JSON text):
+
+| Step | Message |
+|---|---|
+| Client, first and only message (within 10 s) | `{"type":"auth","token":"<access token>"}` (not in the URL, which would be logged) |
+| Server, logged in | `{"type":"ready"}`: now refetch, to catch up on anything missed |
+| Server, per change | `{"type":"change","topic":...}` plus `team_id`, `event_id`, `task_id` where they apply |
+| Server, after 25 s of silence | `{"type":"ping"}` |
+
+| Close code | Meaning | Client should |
+|---|---|---|
+| 4401 | Token bad or expired (a socket lives as long as its access token) | Refresh the token, reconnect |
+| 4429 | More than 10 sockets for this user | Keep polling |
+| 1012, 1013 | Server restarting, or not receiving changes right now | Poll, retry with a growing delay |
+| 1008 | Client broke the protocol | Fix the client |
+
+If the listener loses the database it closes every socket and refuses new ones until it is back,
+so an open socket always means live updates.
+
 ## Web app
 
 **Simple by design.** Many users are event helpers, not tech people, often on a phone at the
@@ -381,6 +416,7 @@ How the tests work:
 - They run against a **real Postgres** (`crewcall_test`), not SQLite or mocks, so constraints,
   cascades and time zones behave exactly as in production.
 - The test database is migrated once per run; each test runs inside a transaction that is rolled
-  back afterwards, so tests are isolated and fast.
+  back afterwards, so tests are isolated and fast. The exception is `tests/test_ws.py`: Postgres
+  sends a NOTIFY only on a real commit, so it runs a real server and empties the tables after.
 - Shared fixtures in `tests/conftest.py` build a team with an owner, a planner, a member, a
   pending user and an outsider, plus a sample wedding plan. Every permission rule has a test.

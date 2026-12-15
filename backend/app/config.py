@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     def sqlalchemy_url(self) -> str:
         return to_sqlalchemy_url(self.database_url)
 
+    @property
+    def psycopg_dsn(self) -> str:
+        """The same database for a plain psycopg connection (the live-updates listener)."""
+        return self.sqlalchemy_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
 
 @lru_cache
 def get_settings() -> Settings:
