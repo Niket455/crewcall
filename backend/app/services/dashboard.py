@@ -1,9 +1,9 @@
 """The planner dashboard for one team: counts per event and a "Needs you now" list.
 
 Planners only. Covers events that haven't finished yet (ends_on >= today in each event's own
-timezone): late tasks from last month's wedding are noise. Four queries, however many events
-the team has; "late" and "at risk" come from `risk_condition`, so they mean exactly what the
-board's badges mean.
+timezone): late tasks from last month's wedding are noise. After the access check, five queries
+however many events the team has: the events, then the four numbered below. "Late" and "at risk"
+come from `risk_condition`, so they mean exactly what the board's badges mean.
 """
 
 import uuid

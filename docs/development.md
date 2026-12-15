@@ -1,0 +1,150 @@
+# Development
+
+## Local setup (Windows / PowerShell)
+
+Prerequisites: Python 3.13, Git, Docker Desktop (running). Optional: GitHub CLI (`gh`) to check
+CI from the terminal.
+
+```powershell
+# 1. Environment variables
+Copy-Item .env.example .env
+
+# 2. Start Postgres (creates the `crewcall` and `crewcall_test` databases on first run)
+docker compose up -d
+
+# 3. Backend
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+
+# 4. Apply database migrations
+alembic upgrade head
+
+# 5. Run the API -> http://localhost:8000/health and http://localhost:8000/docs
+uvicorn app.main:app --reload
+```
+
+Then the web app, in a second terminal (needs Node 24):
+
+```powershell
+cd web
+npm install
+npm run dev               # -> http://localhost:3000 (the API must be running on :8000)
+```
+
+The web app forwards `/api/*` to `API_URL` (default `http://localhost:8000`). To point it
+elsewhere, put `API_URL=...` in `web/.env.local`. Live updates connect to `NEXT_PUBLIC_WS_URL`
+(default `ws://localhost:8000/ws` with `npm run dev`). A production build has no default: set it to
+`wss://<api host>/ws` **before building**, or the app only polls.
+
+**Something to click around in.** Set `SEED_PASSWORD` (8+ characters) in `.env`, then from
+`backend/`:
+
+```powershell
+python scripts/seed_dev.py           # "Sharma Weddings": 2 teams, a 4-day wedding, ~120 tasks
+python scripts/seed_dev.py --reset   # throw the seed data away and build it again
+python scripts/dev_scan_loop.py      # in its own terminal: reminders every minute, like pg_cron
+```
+
+The wedding starts yesterday whenever you seed it, so there are always done, late, at-risk, stuck
+and unassigned tasks. Log in as `priya@seed.example.com` (owner, both teams),
+`arjun@seed.example.com` (co-planner), `mohan@seed.example.com` (helper on both teams) or
+`neha@seed.example.com` (still waiting to be let in), all with `SEED_PASSWORD`. Only
+`@seed.example.com` users and their workspaces are ever deleted; the seed refuses to run in
+production.
+
+To try the demo buttons locally, build the demo with the API running (same wedding, own accounts):
+
+```powershell
+curl.exe -X POST http://localhost:8000/internal/demo/rebuild -H "X-Internal-Secret: dev-only-internal-secret-change-me-0123456789"
+```
+
+macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
+
+Day to day:
+
+```powershell
+docker compose up -d      # start Postgres (Docker Desktop must be running)
+docker compose stop       # stop it; data is kept in the `pgdata` volume
+docker compose down -v    # delete the database completely (fresh start)
+gh run list --limit 5     # latest CI runs; `gh run watch` follows the current one
+```
+
+If `docker` is "not recognized", Docker Desktop's `resources\bin` folder is missing from your
+PATH; add it and open a new terminal.
+
+Windows note: always start uvicorn with `--reload` in development. On Windows that makes uvicorn
+use the event loop psycopg's async mode needs; without it, database calls fail.
+
+## Repo layout
+
+```
+backend/          FastAPI app
+  app/            application code
+    api/          routes (thin) and shared dependencies (deps.py: session, current user)
+    services/     business logic; access.py holds every permission check, announce.py every
+                  "who hears about this change" rule
+    schemas/      Pydantic request/response models
+    models/       SQLAlchemy tables
+    realtime/     live updates: publish (NOTIFY), listener (LISTEN), hub (open sockets)
+    security.py   password hashing and tokens
+    demo.py       what the public demo's accounts may do
+    errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
+    timeutil.py   reads times without an offset in the event's timezone
+    risk.py       the at-risk rule (Python for responses, SQL for filters)
+  migrations/     Alembic migration scripts
+  tests/          pytest tests (run against real Postgres)
+  alembic.ini            Alembic config (DB URL comes from .env, not this file)
+  requirements.txt       runtime deps
+  requirements-dev.txt   runtime + test/lint tools
+  pyproject.toml         ruff + pytest config
+  scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current)
+web/              Next.js app
+  src/app/        pages, plus /session/* route handlers (login, demo, register, refresh,
+                  logout)
+  src/lib/api/    typed API client; schema.d.ts is generated from openapi.json
+  src/lib/auth/   session (access token in memory) and the AuthProvider
+  src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
+  src/lib/live/   the live connection, and which lists each change refreshes
+  src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
+docs/             api.md, web-app.md, hosting.md, deploy.md (how to put it online for $0), images/
+CLAUDE.md         design rules and conventions
+render.yaml       the API's hosting settings (Render); web/vercel.json has the web app's
+docker/           Postgres init scripts (creates crewcall_test)
+infra/supabase/   cron.sql: pg_cron jobs (the scan every minute, the demo every 6 hours, cleanup)
+docker-compose.yml       local Postgres
+.env.example             env vars template
+.github/workflows/ci.yml lint, migration check and tests on every push/PR
+```
+
+## Database migrations
+
+Run from `backend/`:
+
+```powershell
+alembic revision --autogenerate -m "add users table"   # after changing models; review the file!
+alembic upgrade head                                     # apply
+alembic downgrade -1                                     # undo the last one
+alembic check                                            # fails if models and migrations differ
+```
+
+## Quality checks (same as CI)
+
+Run from `backend/`:
+
+```powershell
+ruff check .          # lint
+ruff format .         # auto-format (CI runs --check)
+pytest                # tests; DB tests skip locally if Postgres is not running (never in CI)
+```
+
+How the tests work:
+
+- They run against a **real Postgres** (`crewcall_test`), not SQLite or mocks, so constraints,
+  cascades and time zones behave exactly as in production.
+- The test database is migrated once per run; each test runs inside a transaction that is rolled
+  back afterwards, so tests are isolated and fast. The exception is `tests/test_ws.py`: Postgres
+  sends a NOTIFY only on a real commit, so it runs a real server and empties the tables after.
+- Shared fixtures in `tests/conftest.py` build a team with an owner, a planner, a member, a
+  pending user and an outsider, plus a sample wedding plan. Every permission rule has a test.

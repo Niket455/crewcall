@@ -3,7 +3,7 @@
  *
  * It only delivers hints ("task X changed") and says whether it is live. What to do with a hint
  * is refresh.ts; how often to poll without one is status.ts. No React in here, so it is easy to
- * test. The protocol and close codes are described in the repo's README ("Live updates").
+ * test. The protocol and close codes are described in docs/api.md ("Live updates").
  */
 
 export type Topic = "task" | "comment" | "event" | "team" | "notification";

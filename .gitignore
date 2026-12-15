@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Private notes (CLAUDE.local.md, the demo video script)
+*.local.md
+
 # Python
 __pycache__/
 *.py[cod]
