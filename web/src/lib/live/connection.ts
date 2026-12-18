@@ -6,13 +6,14 @@
  * test. The protocol and close codes are described in docs/api.md ("Live updates").
  */
 
-export type Topic = "task" | "comment" | "event" | "team" | "notification";
+export type Topic = "task" | "comment" | "event" | "team" | "notification" | "job";
 
 export type Change = {
   topic: Topic;
   team_id?: string;
   event_id?: string;
   task_id?: string;
+  job_id?: string;
 };
 
 type ServerMessage =

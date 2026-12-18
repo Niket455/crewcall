@@ -11,9 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from app.config import get_settings
 from app.realtime import publish as publish_module
 from app.realtime.listener import find_recipients
 from app.realtime.messages import Signal
+from app.services import jobs
 from app.services.scan import run_scan
 
 SERVICES = Path(__file__).resolve().parents[1] / "app" / "services"
@@ -287,6 +289,25 @@ async def test_reading_alerts_is_heard_by_that_person_only(
     assert await heard() == [("notification", {"planner"})]
     await ok(c.post("/notifications/read-all", headers=world.member.headers))
     assert await heard() == [("notification", {"member"})]
+
+
+# --- jobs ---------------------------------------------------------------------------------------
+
+
+async def test_a_job_is_heard_only_by_the_person_who_asked(
+    world, heard, db_session, monkeypatch
+) -> None:
+    async def nothing(job, ctx):
+        return {}
+
+    monkeypatch.setattr(get_settings(), "ai_provider", "fake")
+    monkeypatch.setitem(jobs.HANDLERS, "nothing", nothing)
+    await heard()
+    job = await jobs.enqueue(db_session, world.member.user, kind="nothing", payload={})
+    assert await heard() == [("job", {"member"})]
+    assert await jobs.claim_next(db_session) is not None  # started: still only them
+    assert await jobs.finish(db_session, job.id, 1, {}) is True
+    assert await heard() == [("job", {"member"}), ("job", {"member"})]
 
 
 # --- nothing forgotten --------------------------------------------------------------------------

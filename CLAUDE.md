@@ -17,17 +17,18 @@ as the code that needs them.
 | Database | Supabase Postgres (only Postgres + pg_cron; auth and logic stay in FastAPI) |
 | ORM / migrations | SQLAlchemy 2.1 (async) + psycopg 3 + Alembic (sync env) |
 | Scheduler | pg_cron calls `/internal/scan` every minute (reminders; keeps Render and Supabase awake) and `/internal/demo/rebuild` every 6 hours |
-| Job queue (planned) | Postgres `jobs` table with `SELECT ... FOR UPDATE SKIP LOCKED` (no Redis yet) |
+| Job queue | Postgres `jobs` table with `SELECT ... FOR UPDATE SKIP LOCKED`, worker inside the API (no Redis) |
 | Real-time | WebSockets inside FastAPI, polling fallback |
 | Web | Next.js + TypeScript on Vercel |
 | Mobile (planned) | Expo (React Native), same API |
-| AI (planned) | Gemini free tier behind our own LLM wrapper |
+| AI | Gemini free tier (`google-genai`) behind our own wrapper, `app/ai/` (off unless `AI_PROVIDER` is set) |
 | Quality | pytest, ruff, GitHub Actions CI |
 
 ## Data model
 Workspace (owner) -> Team (join_code) -> TeamMember (role: planner|member, status: pending|approved)
 Workspace -> Event (team_id, timezone) -> Function (start_at, end_at, venue) -> Task (priority, status, assignee_id, due_at, est_duration)
-Plus: Comment, ActivityLog, Notification (dedupe_key). Planned: Job, AIGeneration (prompt_version, model, tokens, latency_ms).
+Plus: Comment, ActivityLog, Notification (dedupe_key), Job (background work), AIGeneration (one row
+per model call: prompt_version, model, tokens, latency_ms, outcome).
 - One owner can run many teams; a user can be in many teams.
 - Joining by code creates a pending request; a planner (or the owner) approves.
 - Roles: workspace owner (everything in all its teams; auto-added to each team it creates as an
@@ -58,13 +59,13 @@ Plus: Comment, ActivityLog, Notification (dedupe_key). Planned: Job, AIGeneratio
 ## Key rules
 - At risk = not done AND (time left < est_duration OR due within 2h and not started).
 - Reminders at 24h and 2h before due, and on overdue; each exactly once via unique `dedupe_key`.
-- (Planned) AI output is validated with Pydantic and shown as a draft; only the planner's approval saves it.
+- AI output is validated with Pydantic and shown as a draft; only the planner's approval saves it.
 - Every query is scoped by workspace/team membership; permission tests cover each rule.
 
 ## Phases
-0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. Next: 5 AI
-layer (LLM wrapper, plan generator with a review screen, versioned prompts, eval suite in CI, daily
-briefing, task from a sentence), 6 hardening (pagination, indexes, structured logs, error tracking),
+0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
+slice 1 (wrapper, record, jobs, limits) is built; next the plan generator with a review screen, then
+the eval suite in CI, task from a sentence and the daily briefing. Then 6 hardening (pagination, indexes, structured logs, error tracking),
 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -230,13 +231,41 @@ briefing, task from a sentence), 6 hardening (pagination, indexes, structured lo
     - Next keeps visited pages alive but hidden (Cache Components), state and typed text included.
       Login and sign-up therefore reset themselves when left; "Log out" goes to a plain `/login`.
 
+- Phase 5 (AI layer; full description in `docs/ai.md`):
+  - Slice 1, plumbing only (no user feature yet). `app/ai/`: `LLMClient` protocol (`client.py`,
+    our own errors: RateLimited, QuotaExhausted, ProviderError(retryable), Refused,
+    InvalidOutput), `GeminiClient` (the only importer of the SDK; SDK retries off, 30 s timeout;
+    429 with a `PerDay` quota id = QuotaExhausted, else RateLimited with Google's `retryDelay`),
+    `FakeClient` (scripted; with no script it returns the prompt's example), `Prompt` (versioned,
+    `check()` for rules Pydantic can't express, fingerprints in `tests/test_ai_prompts.py`),
+    `AIRunner.generate()` (daily limits -> pacer -> call (45 s) -> validate -> one repair ->
+    record). `build_runner(settings)` in `app/ai/__init__.py`; `AI_PROVIDER` off|fake|gemini
+    (prod refuses fake; gemini needs `GEMINI_API_KEY`).
+  - `ai_generations`: one row per call, also failed ones; daily limits count it (midnight Pacific,
+    Google's reset). `is_demo` for the demo's share. Words emptied after 30 days, jobs deleted
+    after 30 days (`Worker.clean_up`, hourly).
+  - Jobs: `services/jobs.py` (`enqueue` checks AI on, per-person hourly and daily limits -> 429
+    `AILimitError` / 503 `AIUnavailableError`; `claim_next`, `finish`, `fail`, `retry_later`,
+    `requeue_stale`; handlers via `@jobs.handles(kind)`), `app/worker.py` (`Worker`, started in
+    `main.py`'s lifespan only when AI is on). Claim = short committed transaction with SKIP
+    LOCKED; `attempts` is the claim ticket (finish only if unchanged); stale after 5 min; 3
+    attempts; cancel gives the job back. `GET /jobs/{id}` owner only (else 404); live topic `job`
+    with `job_id`, to the owner only (`announce.job_changed`).
+  - `tests/conftest.py` `committed` fixture: real commits on a fixed pool of 3, test DB emptied
+    afterwards; for code that opens its own sessions. `tests/ai_samples.py` has a sample prompt.
+  - `scripts/ai_smoke.py`: one real Gemini call (needs the key); never in CI.
+  - Logging: `main.py` sends `app.*` loggers to stderr at INFO; one `ai.call ...` line per call.
+
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.
 - Services raise `app/errors.py` errors (NotFound/Forbidden/Conflict/InvalidInput); one
   handler in `main.py` maps them to HTTP.
 - Permission checks only via `app/services/access.py`.
 - Every write calls `activity.record(...)` before commit. Exceptions: the scan's notification
-  inserts and marking notifications read (system output / personal inbox state).
+  inserts, marking notifications read, and job / `ai_generations` rows (system output, personal
+  inbox state, system records). An approved AI draft is saved through the normal services.
+- AI: only `app/ai/gemini.py` imports the SDK; everything else calls `AIRunner.generate()`. Never
+  hold a database session across a model call. A changed prompt gets a new version.
 - Every write also calls one of `app/services/announce.py`'s functions before commit (live
   updates). Deletes announce before the row goes.
 - Models: `UUIDPrimaryKeyMixin` and `TimestampMixin` (from `app/models/base.py`, which also sets

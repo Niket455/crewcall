@@ -13,5 +13,8 @@ pwdlib[argon2]==0.4.2
 pyjwt==2.15.1
 email-validator==2.4.0
 
+# AI: Google's official Gemini SDK. Only app/ai/gemini.py imports it.
+google-genai==3.11.1
+
 # IANA timezone database for zoneinfo. Windows and slim Linux images don't ship one.
 tzdata==2026.6

@@ -55,3 +55,19 @@ def test_a_settings_error_never_shows_the_settings() -> None:
         prod(DEV_DATABASE_URL)
     assert "input_value" not in str(error.value)
     assert "yyyy" not in str(error.value)
+
+
+def test_gemini_needs_its_key() -> None:
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        Settings(app_env="dev", ai_provider="gemini", gemini_api_key=" ")
+    assert Settings(app_env="dev", ai_provider="gemini", gemini_api_key="k").ai_provider == "gemini"
+
+
+def test_production_refuses_the_fake_model() -> None:
+    with pytest.raises(ValueError, match="AI_PROVIDER=fake"):
+        Settings(**prod(POOLER).model_dump() | {"ai_provider": "fake"})
+    assert Settings(app_env="dev", ai_provider="fake").ai_provider == "fake"
+
+
+def test_ai_is_off_unless_switched_on() -> None:
+    assert Settings(app_env="dev").ai_provider == "off"

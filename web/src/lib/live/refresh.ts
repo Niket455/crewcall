@@ -4,6 +4,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { Change } from "@/lib/live/connection";
 import { dashboardKeys } from "@/lib/queries/dashboard";
 import { eventKeys } from "@/lib/queries/events";
+import { jobKeys } from "@/lib/queries/jobs";
 import { notificationKeys } from "@/lib/queries/notifications";
 import { taskKeys } from "@/lib/queries/tasks";
 import { keys } from "@/lib/queries/teams";
@@ -20,7 +21,7 @@ export const EVERYTHING: QueryKey = [];
  * Task, event and team changes refresh the alerts too: reassigning or deleting a task, or leaving
  * a team, hides its old alerts without a notification of its own.
  */
-export function staleKeys({ topic, team_id, event_id, task_id }: Change): QueryKey[] {
+export function staleKeys({ topic, team_id, event_id, task_id, job_id }: Change): QueryKey[] {
   const dashboard = team_id ? dashboardKeys.team(team_id) : dashboardKeys.all;
   switch (topic) {
     case "task":
@@ -53,6 +54,8 @@ export function staleKeys({ topic, team_id, event_id, task_id }: Change): QueryK
       ];
     case "notification":
       return [notificationKeys.all, taskKeys.mine, dashboardKeys.all];
+    case "job": // only ever sent to the person who asked
+      return [job_id ? jobKeys.job(job_id) : jobKeys.all];
     default:
       return []; // a topic added by a newer server
   }

@@ -81,6 +81,8 @@ It deletes their workspace and prints the SQL that removes the two accounts.
   deploy. Raise `DB_POOL_SIZE` only if the Supabase pool is larger.
 - **No automatic backups** on the free plan. Make one with `pg_dump` before a risky migration.
 - **Limits to watch:** Render 750 hours and 5 GB out, Supabase 500 MB database and 5 GB out.
+- **AI** is off until you add `GEMINI_API_KEY` and `AI_PROVIDER=gemini` in Render: see
+  [ai.md](ai.md), "Turning it on".
 
 ## If something is wrong
 
@@ -96,3 +98,6 @@ It deletes their workspace and prints the SQL that removes the two accounts.
 | "Too many tries" for everyone at once | `WEB_PROXY_SECRET` differs between Render and Vercel |
 | "The demo isn't ready yet" | The `crewcall-demo` job hasn't run, or its call failed |
 | Cron answers 401 | The Vault secret differs from `INTERNAL_SECRET` |
+| "Set GEMINI_API_KEY, or AI_PROVIDER=off." | `AI_PROVIDER=gemini` without the key |
+| AI requests answer 503 | `AI_PROVIDER` is not set (AI is off) |
+| AI jobs fail with `unavailable` at once | A wrong `GEMINI_API_KEY` or `AI_MODEL`: run `scripts/ai_smoke.py` locally |

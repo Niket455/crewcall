@@ -1,6 +1,7 @@
 """App settings, loaded from environment variables (and a local .env file in dev)."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -55,6 +56,19 @@ class Settings(BaseSettings):
     # Password for the dev/demo seed accounts (scripts/seed_dev.py). Never used by the app.
     seed_password: str = ""
 
+    # AI (docs/ai.md). "off": AI requests are refused and no worker runs. "fake": canned answers,
+    # for dev without a key (prod refuses it). "gemini": the real model, which needs the key.
+    ai_provider: Literal["off", "fake", "gemini"] = "off"
+    gemini_api_key: str = ""
+    ai_model: str = "gemini-3.8-flash"
+    # Google's free quota is per project and small; its real numbers are in AI Studio. Keep ours a
+    # little below them, so that we stop before Google does.
+    ai_rpm: int = Field(default=5, ge=1)  # model calls per minute, whole app
+    ai_daily_limit: int = Field(default=200, ge=0)  # calls per day (from midnight Pacific time)
+    ai_demo_daily_limit: int = Field(default=30, ge=0)  # of those, all demo visitors together
+    ai_user_hourly_limit: int = Field(default=10, ge=1)  # AI requests per person per hour
+    ai_concurrency: int = Field(default=1, ge=1)  # jobs the worker runs at once
+
     @model_validator(mode="after")
     def _refuse_dev_settings_outside_dev(self) -> "Settings":
         # "JWT_SECRET=" in .env means "not set", never "empty key".
@@ -64,8 +78,12 @@ class Settings(BaseSettings):
             self.internal_secret = DEV_INTERNAL_SECRET
         if not self.web_proxy_secret.strip():
             self.web_proxy_secret = DEV_WEB_PROXY_SECRET
+        if self.ai_provider == "gemini" and not self.gemini_api_key.strip():
+            raise ValueError("Set GEMINI_API_KEY, or AI_PROVIDER=off.")
         if self.app_env in ("dev", "test"):
             return self
+        if self.ai_provider == "fake":
+            raise ValueError("AI_PROVIDER=fake gives made-up answers; use gemini or off.")
         for name, value, dev_value in (
             ("JWT_SECRET", self.jwt_secret, DEV_JWT_SECRET),
             ("INTERNAL_SECRET", self.internal_secret, DEV_INTERNAL_SECRET),

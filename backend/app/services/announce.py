@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Task, Team, TeamMember, Workspace
+from app.models import Job, Task, Team, TeamMember, Workspace
 from app.realtime.messages import TeamAudience, Topic
 from app.realtime.publish import publish
 
@@ -109,3 +109,8 @@ async def workspace_changed(session: AsyncSession, workspace: Workspace) -> None
 async def notifications_changed(session: AsyncSession, user_ids: Iterable[uuid.UUID]) -> None:
     """New reminders, or ones read on another device. Only the people whose they are."""
     await publish(session, Topic.NOTIFICATION, user_ids=user_ids)
+
+
+async def job_changed(session: AsyncSession, job: Job) -> None:
+    """A background job was queued, started, retried or finished. Only the person who asked."""
+    await publish(session, Topic.JOB, user_ids=[job.user_id], job_id=job.id)

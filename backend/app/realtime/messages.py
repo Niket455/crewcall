@@ -13,6 +13,7 @@ class Topic(StrEnum):
     EVENT = "event"  # an event or one of its functions
     TEAM = "team"  # the team itself, its members or their roles
     NOTIFICATION = "notification"
+    JOB = "job"  # a background job (AI) changed status; only its owner hears it
 
 
 class TeamAudience(StrEnum):
@@ -31,6 +32,7 @@ class Change(BaseModel):
     team_id: uuid.UUID | None = None
     event_id: uuid.UUID | None = None
     task_id: uuid.UUID | None = None
+    job_id: uuid.UUID | None = None
 
 
 class Signal(BaseModel):

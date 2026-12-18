@@ -126,6 +126,20 @@ app can word the time itself (the web app says "Late · Was due Today, 3:00 pm")
 while you can still see its task: leaving the team, being demoted, or the task being reassigned
 hides it.
 
+## Background jobs (AI)
+
+AI work runs as a background job (how it works: [ai.md](ai.md)). A feature's endpoint starts one
+and answers 202 with its id; nothing in this release starts one yet.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /jobs/{id}` | `status` (`queued`, `running`, `done`, `failed`), `result` when done (always a draft), `error_code` and `retry_at` when failed. Only the person who asked; anyone else gets 404 |
+
+Starting AI work can answer **503** (AI is switched off) or **429** with `Retry-After` (over a limit:
+per person per hour, or the day's calls are used up). A failed job's `error_code`:
+`limit_reached` (try again after `retry_at`), `busy`, `unavailable`, `refused`, `invalid_output`,
+`internal`.
+
 ## Live updates (WebSocket)
 
 When a planner gives out a task, it appears on the helper's phone by itself, usually in under a
@@ -155,6 +169,7 @@ service -> announce.*() -> publish() -> Postgres NOTIFY (on commit) -> listener 
 | Join request made, cancelled, declined; new join code | `team` | Planners (and the person asking) |
 | Team or workspace deleted, workspace renamed | `team` | Everyone on its teams, and people waiting to join |
 | Reminder created, or read on another device | `notification` | That person only |
+| Background job queued, started, retried or finished | `job` | The person who asked only |
 
 Members never hear about someone else's task, not even its id. A change without an id means
 "several": a `task` change with only a `team_id` says some of that team's tasks changed.
@@ -165,7 +180,7 @@ Members never hear about someone else's task, not even its id. A change without 
 |---|---|
 | Client, first and only message (within 10 s) | `{"type":"auth","token":"<access token>"}` (not in the URL, which would be logged) |
 | Server, logged in | `{"type":"ready"}`: now refetch, to catch up on anything missed |
-| Server, per change | `{"type":"change","topic":...}` plus `team_id`, `event_id`, `task_id` where they apply |
+| Server, per change | `{"type":"change","topic":...}` plus `team_id`, `event_id`, `task_id`, `job_id` where they apply |
 | Server, after 25 s of silence | `{"type":"ping"}` |
 | Server, just before it closes the socket | `{"type":"bye","code":4401}`: the close code below, because Render's proxy loses the real one |
 

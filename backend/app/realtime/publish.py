@@ -49,6 +49,7 @@ async def publish(
     team_id: uuid.UUID | None = None,
     event_id: uuid.UUID | None = None,
     task_id: uuid.UUID | None = None,
+    job_id: uuid.UUID | None = None,
 ) -> None:
     """Tell `team` (of team_id) and `user_ids` that something changed, once this commits.
 
@@ -58,7 +59,7 @@ async def publish(
         raise ValueError("a team audience needs a team_id")
     if session.info.get(SILENT):
         return
-    change = Change(topic=topic, team_id=team_id, event_id=event_id, task_id=task_id)
+    change = Change(topic=topic, team_id=team_id, event_id=event_id, task_id=task_id, job_id=job_id)
     for signal in build_signals(change, team, user_ids):
         await _notify(session, signal.model_dump_json(exclude_none=True))
 

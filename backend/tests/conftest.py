@@ -23,12 +23,17 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 
 from app import rate_limit
 from app.config import get_settings, to_sqlalchemy_url
-from app.db import get_session
+from app.db import Base, get_session
 from app.main import app
 from app.models import User
 from app.security import create_access_token
@@ -149,6 +154,29 @@ async def db_session(test_db_url: str) -> AsyncIterator[AsyncSession]:
             await session.close()
             await outer.rollback()
     await engine.dispose()
+
+
+@dataclass
+class Committed:
+    engine: AsyncEngine
+    sessions: async_sessionmaker[AsyncSession]
+
+
+@pytest.fixture
+async def committed(test_db_url: str) -> AsyncIterator[Committed]:
+    """Sessions that really commit, for code that opens its own (the AI layer, the job worker).
+
+    The pool is small and fixed, like production's, so a test can see whether code holds a
+    connection. The test database is emptied afterwards, like in tests/test_ws.py.
+    """
+    engine = create_async_engine(test_db_url, pool_size=3, max_overflow=0)
+    try:
+        yield Committed(engine, async_sessionmaker(engine, expire_on_commit=False))
+    finally:
+        tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+        async with engine.begin() as connection:
+            await connection.execute(text(f"TRUNCATE {tables} CASCADE"))
+        await engine.dispose()
 
 
 # --- a ready-made team, shared by the permission tests -----------------------------------------

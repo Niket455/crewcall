@@ -60,6 +60,9 @@ To try the demo buttons locally, build the demo with the API running (same weddi
 curl.exe -X POST http://localhost:8000/internal/demo/rebuild -H "X-Internal-Secret: dev-only-internal-secret-change-me-0123456789"
 ```
 
+**AI** is off by default. Put `AI_PROVIDER=fake` in `.env` to try AI work without a key (every
+call gets a canned answer), or see [ai.md](ai.md) for a real Gemini key.
+
 macOS/Linux: use `cp` and `source .venv/bin/activate` instead.
 
 Day to day:
@@ -88,6 +91,8 @@ backend/          FastAPI app
     schemas/      Pydantic request/response models
     models/       SQLAlchemy tables
     realtime/     live updates: publish (NOTIFY), listener (LISTEN), hub (open sockets)
+    ai/           the AI layer: model clients (Gemini, fake), prompts, limits, generate()
+    worker.py     runs background jobs (services/jobs.py) inside the API process
     security.py   password hashing and tokens
     demo.py       what the public demo's accounts may do
     errors.py     domain errors (not found / forbidden / conflict), mapped to HTTP in main.py
@@ -99,7 +104,8 @@ backend/          FastAPI app
   requirements.txt       runtime deps
   requirements-dev.txt   runtime + test/lint tools
   pyproject.toml         ruff + pytest config
-  scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current)
+  scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current);
+                  ai_smoke.py: one real Gemini call, by hand
 web/              Next.js app
   src/app/        pages, plus /session/* route handlers (login, demo, register, refresh,
                   logout)
@@ -108,7 +114,8 @@ web/              Next.js app
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
   src/lib/live/   the live connection, and which lists each change refreshes
   src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
-docs/             api.md, web-app.md, hosting.md, deploy.md (how to put it online for $0), images/
+docs/             api.md, web-app.md, ai.md, hosting.md, deploy.md (how to put it online for $0),
+                  images/
 CLAUDE.md         design rules and conventions
 render.yaml       the API's hosting settings (Render); web/vercel.json has the web app's
 docker/           Postgres init scripts (creates crewcall_test)

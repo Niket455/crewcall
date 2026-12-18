@@ -47,3 +47,18 @@ class TooManyRequestsError(AppError):
         wait = "1 minute" if minutes <= 1 else f"{minutes} minutes"
         super().__init__(f"Too many tries. Please wait {wait} and try again.")
         self.headers = {"Retry-After": str(retry_after)}
+
+
+class AIUnavailableError(AppError):
+    status_code = 503
+    default_detail = "AI help is switched off."
+
+
+class AILimitError(AppError):
+    """An AI request over a limit (app/ai/limits.py). Retry-After says when to ask again."""
+
+    status_code = 429
+
+    def __init__(self, detail: str, retry_after: int) -> None:
+        super().__init__(detail)
+        self.headers = {"Retry-After": str(max(retry_after, 1))}

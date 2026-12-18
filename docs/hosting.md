@@ -8,6 +8,9 @@ Supabase (Postgres + pg_cron), Render (API) and Vercel (web), all on free plans.
 - **Two password checks at a time.** Argon2 takes 64 MB per check and the server has 512 MB, so a
   burst of logins waits its turn, without holding a database connection meanwhile.
 - **Limits are counted in memory**, because there is one server process. See below.
+- **AI runs inside the API.** A separate worker service would cost money; background jobs run in
+  the API process and never hold a database connection while the model thinks
+  ([ai.md](ai.md)). Gemini's free quota is small, so every AI limit is a setting.
 - **Migrations run in the build**, so a broken one cancels the deploy.
 - **Bad settings stop the deploy.** In production the API refuses dev secrets, the dev database and
   the pooler port that breaks live updates, and always encrypts its database connection.

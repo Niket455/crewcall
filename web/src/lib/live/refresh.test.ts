@@ -117,6 +117,10 @@ describe("which lists a change refreshes", () => {
     ]);
   });
 
+  it("job: only that job", () => {
+    expect(staleKeys({ topic: "job", job_id: "J" })).toEqual([["jobs", "J"]]);
+  });
+
   it("a topic from a newer server: nothing", () => {
     expect(staleKeys({ topic: "weather" } as unknown as Change)).toEqual([]);
   });
