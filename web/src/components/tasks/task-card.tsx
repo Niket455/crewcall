@@ -78,7 +78,7 @@ export function TaskCard({
           size="lg"
           variant={step.to === "done" ? "default" : "outline"}
           className="relative z-10 mt-1 w-full"
-          onClick={() => onStatus(step.to)}
+          onClick={() => onStatus(task.status)}
         >
           <StepIcon aria-hidden />
           {step.label}
