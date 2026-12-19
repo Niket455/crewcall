@@ -314,7 +314,9 @@ async def test_stopping_the_server_gives_the_running_job_back(committed) -> None
 
     job = await load(committed, job_id)
     assert (job.status, job.attempts) == (JobStatus.QUEUED, 1)
-    assert job.run_after <= datetime.now(UTC)
+    # The database's own clock: Docker's can run a little ahead of the computer's.
+    async with committed.sessions() as session:
+        assert job.run_after <= await session.scalar(select(func.now()))
 
 
 async def test_clean_up_forgets_old_words_and_old_jobs(committed) -> None:

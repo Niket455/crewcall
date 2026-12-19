@@ -102,6 +102,8 @@ function PlannerNeeds({ team, dashboard }: { team: Team; dashboard: TeamDashboar
   const personName = (id: string | null) => {
     if (id === null) return "Not given out";
     if (id === me) return "You";
+    // Until the member list arrives nobody is known yet, so don't say they left.
+    if (!members.data) return "…";
     return names.get(id) ?? "Someone who left";
   };
   return <NeedsAttention dashboard={dashboard} personName={personName} />;
