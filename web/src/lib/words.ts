@@ -21,3 +21,14 @@ export const WORKSPACE_WORD = "company";
 
 /** The demo is rebuilt under whoever is using it, so its pages can vanish at any moment. */
 export const DEMO_RESTARTED = "The demo just started over with a fresh wedding.";
+
+/** The error and not-found pages (app/error.tsx, global-error.tsx, not-found.tsx). */
+export const PAGE_TROUBLE = {
+  errorTitle: "Something went wrong",
+  errorHelp: "It's not something you did. Try again, or go back to your tasks.",
+  codeHelp: "If it keeps happening, tell your planner this code:",
+  notFoundTitle: "We couldn't find that page",
+  notFoundHelp: "The link may be old, or the page was removed.",
+  tryAgain: "Try again",
+  home: "Go to my tasks",
+};

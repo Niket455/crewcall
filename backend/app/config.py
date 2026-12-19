@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     # which can quote personal data.
     log_format: Literal["text", "json"] | None = None
 
+    # Error reports (app/error_reports.py). Empty = off, as in tests and CI. A DSN only lets
+    # someone send events to the project, but it still stays out of git.
+    sentry_dsn: str = ""
+
     @model_validator(mode="after")
     def _refuse_dev_settings_outside_dev(self) -> "Settings":
         # "JWT_SECRET=" in .env means "not set", never "empty key".

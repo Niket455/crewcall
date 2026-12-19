@@ -3560,6 +3560,23 @@
         "summary": "Health"
       }
     },
+    "/health/db": {
+      "get": {
+        "description": "Can we reach the database? For an uptime monitor. No error text: it could name the host.",
+        "operationId": "health_db_health_db_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Db"
+      }
+    },
     "/internal/demo/rebuild": {
       "post": {
         "description": "Replace the public demo's wedding with a fresh one. The first call creates the demo.",

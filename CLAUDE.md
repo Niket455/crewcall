@@ -22,6 +22,7 @@ as the code that needs them.
 | Web | Next.js + TypeScript on Vercel |
 | Mobile (planned) | Expo (React Native), same API |
 | AI | Gemini free tier (`google-genai`) behind our own wrapper, `app/ai/` (off unless `AI_PROVIDER` is set) |
+| Errors | Sentry free plan, EU region (`sentry-sdk`, `@sentry/nextjs`); off unless a DSN is set |
 | Quality | pytest, ruff, GitHub Actions CI |
 
 ## Data model
@@ -66,7 +67,7 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
 first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
-(slices 1-3 of 6 built: faster queries, paging, request ids + JSON logs; then error tracking,
+(slices 1-4 of 6 built: faster queries, paging, request ids + JSON logs, error tracking; then
 Playwright, drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
@@ -318,6 +319,22 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     ours and its `<address> - "WebSocket ..."` line is filtered out; uvicorn runs with
     `--no-access-log` (render.yaml, launch.json). Test lines with a handler that formats at emit
     time (the context is gone afterwards), as in `tests/test_request_ids.py`.
+  - Slice 4, error reports + error pages + `/health/db` (built; details in design 5.6). Backend
+    `app/error_reports.py`: Sentry only with `SENTRY_DSN`; `DATA_COLLECTION` turns off user info,
+    cookies, headers (but user-agent), bodies, query strings, local variables, SQL values, AI
+    text; `scrub()` (before_send) keeps method + user-agent, tags request_id/job_id/demo, user =
+    uuid, extra only `logs.FIELDS`, hides `sqlalchemy`/`psycopg` exception text. Events come from
+    error log lines (`event_level=ERROR`; `level=None` = no Sentry log store; `app.access` ignored
+    via `ignore_logger_for_events`). sentry-sdk 3 renamed options: read its source before changing.
+    `GET /health/db` (SELECT 1, 2 s, 503 `{"db":"down"}`, no error text); `/health` never touches
+    the DB. Dev only: API `GET /dev/error`, web `/dev/error` ("Break this page").
+    Web: `src/lib/error-reports.ts` (options with `dataCollection`, URL/breadcrumb scrubbing, no
+    console/click breadcrumbs, `shortCode` = first 8 characters), `src/instrumentation*.ts` (init
+    only with `NEXT_PUBLIC_SENTRY_DSN`; Node.js only, no edge), `withSentryConfig` (no upload, no
+    release, no telemetry). `ErrorScreen` (`app/error.tsx`, `global-error.tsx`; props
+    `{error: unknown, retry}` in Next 16.5) reports with its own `event_id` and shows its first 8
+    characters (else Next's digest); `not-found.tsx`. `ApiError.requestId` is set for 5xx from the
+    body or `X-Request-ID`, and `errorText` adds "Code: xxxxxxxx". Words in `PAGE_TROUBLE`.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

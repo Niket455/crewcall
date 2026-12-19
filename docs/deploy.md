@@ -85,6 +85,12 @@ It deletes their workspace and prints the SQL that removes the two accounts.
   `ms` and `user_id`, never addresses, paths, bodies or tokens. Every response has an
   `X-Request-ID` header and a 500 says it in its body: search the logs for it to see that
   request's lines. Render keeps logs for 7 days.
+- **Error reports** go to Sentry (EU) once `SENTRY_DSN` is set in Render and
+  `NEXT_PUBLIC_SENTRY_DSN` in Vercel (Production; it is read at build time, so redeploy). Sentry's
+  free uptime monitor can watch `https://<render host>/health/db`: 200 `{"db": "ok"}` or 503.
+  In Sentry's organization settings (Security & Privacy): turn on "Prevent Storing of IP
+  Addresses" and add the Advanced Data Scrubbing rule `[Remove] [Anything] from [$user.geo.**]`;
+  without the rule Sentry stores the city it looks up from each sender's IP address.
 - **AI** is off until you add `GEMINI_API_KEY` and `AI_PROVIDER=gemini` in Render: see
   [ai.md](ai.md), "Turning it on".
 
@@ -104,5 +110,6 @@ It deletes their workspace and prints the SQL that removes the two accounts.
 | Cron answers 401 | The Vault secret differs from `INTERNAL_SECRET` |
 | "Set GEMINI_API_KEY, or AI_PROVIDER=off." | `AI_PROVIDER=gemini` without the key |
 | "LOG_FORMAT=text is for development" | Remove `LOG_FORMAT` in Render (production writes JSON) |
+| No reports reach Sentry | A DSN is missing, or `NEXT_PUBLIC_SENTRY_DSN` was added after the last web build |
 | AI requests answer 503 | `AI_PROVIDER` is not set (AI is off) |
 | AI jobs fail with `unavailable` at once | A wrong `GEMINI_API_KEY` or `AI_MODEL`: run `scripts/ai_smoke.py` locally |

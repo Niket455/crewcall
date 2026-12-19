@@ -29,6 +29,11 @@ Logs are readable text locally (`INFO app.access request request_id=... route=/t
 status=200 ms=12.4`) and JSON in production (`LOG_FORMAT`). The app writes its own access line,
 so `--no-access-log` only turns off uvicorn's duplicate one.
 
+Error reports go to Sentry only with `SENTRY_DSN` (in `.env`) and `NEXT_PUBLIC_SENTRY_DSN` (in
+`web/.env.local`). To see them, and the error pages, on purpose: the API's `GET /dev/error`
+(answers 500 with a request id) and the web's `/dev/error` page ("Break this page"). Both exist
+only in development.
+
 Then the web app, in a second terminal (needs Node 24):
 
 ```powershell

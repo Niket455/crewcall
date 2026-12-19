@@ -484,6 +484,60 @@ stack traces, and that's what we're missing.
 (A DSN only lets someone *send* events to the project; it's normal for the browser one to be
 public. I still never print it.)
 
+### 5.6 After slice 4 (built 2026-12-19)
+
+Backend: `app/error_reports.py` (`init`, `DATA_COLLECTION`, `scrub`), `GET /health/db` and a
+dev-only `GET /dev/error` in `main.py`, `sentry-sdk==3.1.0`. Web: `src/lib/error-reports.ts`
+(options, `scrubUrl`, `scrubEvent`, `keepBreadcrumb`, `shortCode`), `src/instrumentation*.ts`,
+`withSentryConfig` in `next.config.ts`, `components/error-screen.tsx`, `app/error.tsx`,
+`app/global-error.tsx`, `app/not-found.tsx`, a dev-only `/dev/error` page (a "Break this page"
+button; 404 in a production build), `@sentry/nextjs@11.28.0`.
+
+What reading the installed SDKs changed against the plan:
+
+- **sentry-sdk 3 options.** `data_collection` (not `send_default_pii`) turns off user info,
+  cookies, bodies, query strings, local variables (`stack_frame_variables`), SQL values and AI
+  inputs/outputs; each was on by default (read in `sentry_sdk/data_collection.py`). In the logging
+  integration `level` now means "send log lines to Sentry's log store", so it is `None` (Render
+  has the logs) and `event_level=ERROR` makes error lines events; `ignore_logger_for_events`
+  (renamed in 3.x) keeps the 500's access line from becoming a second event. A test with a real
+  client and a capturing transport caught both the renamed option and the double event.
+- **Database error messages are hidden** in Sentry, as in the JSON logs (section 4.4): an exception
+  from `sqlalchemy`/`psycopg` keeps its type and stack, its text becomes "(hidden: ...)". Our own
+  errors keep their text, which Sentry needs for titles and grouping.
+- **No URL on backend events**: the transaction is already the route template (`/tasks/mine`).
+  Tags: `request_id`, `job_id`, `demo`; user = the uuid only. Breadcrumbs lose their `data`;
+  SQL breadcrumbs keep the statement with placeholders, never values.
+- **The code on the web error page is our own event id.** `captureException(error,
+  {event_id})` with an id made while rendering, so the code is on screen at once and is exactly
+  what to search in Sentry. Without Sentry it falls back to Next's `digest` (server errors only).
+- **Every API failure on our side shows a code too**, not only the crash page: `unwrap` reads
+  `request_id` from a 5xx body (or the `X-Request-ID` header, which Next's `/api` proxy passes on),
+  and `errorText` adds "Code: 3f9a1c2e". That covers the 32 places that already show `errorText`.
+- **Browser breadcrumbs:** console and click breadcrumbs are dropped (a click names the element's
+  text, e.g. a task title); URLs lose query string and hash, and `/join/<code>` becomes
+  `/join/[code]`.
+- **No edge config:** there is no proxy/middleware, so Next's server needs only the Node.js init.
+  `withSentryConfig`: `sourcemaps.upload: false`, `release.create: false`, `telemetry: false`,
+  `silent`.
+- `/health/db` needs no line in `tests/test_demo.py`: that test walks write endpoints only.
+- **Checked against the real Sentry (org `crewcall-gy`, EU, projects `crewcall-api` and
+  `crewcall-web`).** Both `/dev/error` reports arrived; the web report's id starts with the code the
+  page showed. API report: method + User-Agent, tag `request_id`, no URL, query, cookies or local
+  variables. Web report: URL without its query string, no headers or cookies. Two things found:
+  the browser's timezone and language (`contexts.culture`), now dropped in `scrubEvent`; and a
+  city (`user.geo`) that **Sentry's server** looks up from the sender's IP address. Neither
+  "Prevent Storing of IP Addresses" nor `sdk.settings.infer_ip = "never"` stopped it; an
+  organization-level **Advanced Data Scrubbing rule, `[Remove] [Anything] from [$user.geo.**]`**,
+  does (checked: the next reports from both projects arrived with an empty `geo`). Sentry settings
+  of organization `crewcall-gy` now: data region EU, Prevent Storing of IP Addresses on, that one
+  scrubbing rule. They live in Sentry, not in this repo: a new organization needs them again.
+
+Checked locally: `/health/db` 200; `/dev/error` answers `{"detail": "Something went wrong",
+"request_id": ...}` directly and through Next's `/api` proxy; the not-found page; the error page
+after "Break this page", and "Try again" recovering. Tests: backend 455 (+7, incl. a real Sentry
+client), web 187 (+10).
+
 ---
 
 ## 6. Playwright smoke test in CI

@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Where FastAPI runs. Server-side only (no NEXT_PUBLIC_ prefix): the browser never talks to it
@@ -34,4 +35,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry's build step. Its runtime setup is in src/instrumentation*.ts and only starts when
+// NEXT_PUBLIC_SENTRY_DSN is set. Nothing is uploaded: no auth token, no source maps (decision D4),
+// no release made from the build, no telemetry about our build sent to Sentry.
+export default withSentryConfig(nextConfig, {
+  silent: true,
+  telemetry: false,
+  sourcemaps: { upload: false },
+  release: { create: false },
+});

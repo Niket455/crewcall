@@ -1,4 +1,5 @@
 import { ApiError, friendlyMessage } from "@/lib/auth/session";
+import { shortCode } from "@/lib/error-reports";
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
@@ -9,8 +10,19 @@ type Result<T> = { data?: T; error?: unknown; response: Response };
 export async function unwrap<T>(call: Promise<Result<T>>): Promise<T> {
   const { data, error, response } = await call;
   if (response.ok) return data as T;
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  throw new ApiError(friendlyMessage(response.status, detail), response.status);
+  const body = error as { detail?: unknown; request_id?: unknown } | undefined;
+  throw new ApiError(
+    friendlyMessage(response.status, body?.detail),
+    response.status,
+    response.status >= 500 ? requestIdOf(body, response) : undefined,
+  );
+}
+
+/** Our API's id for a failed request: in a 500's body, or the X-Request-ID header. A 502 from a
+ * proxy in between has neither. */
+function requestIdOf(body: { request_id?: unknown } | undefined, response: Response) {
+  if (typeof body?.request_id === "string") return body.request_id;
+  return response.headers.get("x-request-id") ?? undefined;
 }
 
 /**
@@ -28,6 +40,9 @@ export function blockingError(query: { data: unknown; error: unknown }): unknown
 
 /** The message to show for any error a query or mutation throws. */
 export function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError) {
+    const code = shortCode(error.requestId);
+    return code ? `${error.message} Code: ${code}` : error.message;
+  }
   return "Can't connect right now. Check your internet and try again.";
 }

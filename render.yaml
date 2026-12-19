@@ -33,6 +33,7 @@ services:
         sync: false
       - key: DATABASE_URL # Supabase session pooler, port 5432. Asked for once, never in git.
         sync: false
+      # Error reports: SENTRY_DSN, added on the Environment page like the AI keys below.
       # AI is off until AI_PROVIDER=gemini and GEMINI_API_KEY are added on the service's
       # Environment page (docs/ai.md, "Turning it on"). Not declared here, so that a Blueprint
       # sync never resets them.

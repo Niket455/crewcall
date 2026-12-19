@@ -2,12 +2,14 @@
 
 import asyncio
 import contextlib
+import time
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-from app import logs
+from app import error_reports, logs
 from app.ai import build_runner
 from app.api import (
     ai,
@@ -23,7 +25,7 @@ from app.api import (
     ws,
 )
 from app.config import get_settings
-from app.db import get_sessionmaker
+from app.db import get_engine, get_sessionmaker
 from app.errors import AppError
 from app.realtime.hub import Hub
 from app.realtime.listener import Listener
@@ -33,6 +35,7 @@ from app.worker import Worker
 # Our lines (app.*) at INFO and uvicorn's, through one formatter that writes only allowed fields
 # (app/logs.py). Uvicorn sets up its own logging before importing this module, so this wins.
 logs.configure(get_settings().log_format or "text")
+error_reports.init(get_settings())
 
 
 @contextlib.asynccontextmanager
@@ -84,4 +87,29 @@ async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    # Render restarts the server when this fails, so it must not depend on the database: a
+    # database blip would otherwise restart a healthy server. /health/db is for monitors.
     return {"status": "ok", "env": get_settings().app_env}
+
+
+DB_CHECK_TIMEOUT = 2.0  # seconds, waiting for a pool connection included
+
+
+@app.get("/health/db", response_model=None)
+async def health_db() -> dict[str, object] | JSONResponse:
+    """Can we reach the database? For an uptime monitor. No error text: it could name the host."""
+    began = time.perf_counter()
+    try:
+        async with asyncio.timeout(DB_CHECK_TIMEOUT), get_engine().connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse({"db": "down"}, status_code=503)
+    return {"db": "ok", "ms": round((time.perf_counter() - began) * 1000, 1)}
+
+
+if get_settings().app_env == "dev":
+
+    @app.get("/dev/error", include_in_schema=False)
+    async def dev_error() -> None:
+        """Only on a laptop: an error on purpose, to see the 500 page and the Sentry report."""
+        raise RuntimeError("A test error from /dev/error")

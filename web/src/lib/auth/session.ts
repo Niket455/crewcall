@@ -29,11 +29,15 @@ export function onAccessTokenChange(listener: () => void): () => void {
 /** The server could not be reached or failed (not "you are signed out"). */
 export class OfflineError extends Error {}
 
-/** FastAPI said no; `message` is already plain language for the screen. */
+/**
+ * FastAPI said no; `message` is already plain language for the screen. `requestId` (only on
+ * errors on our side) finds the request in our logs: the screen shows its first 8 characters.
+ */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly requestId?: string,
   ) {
     super(message);
   }

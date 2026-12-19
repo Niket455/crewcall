@@ -5,7 +5,11 @@ What the backend does and why. Interactive docs run at `/docs` on a local server
 Every response carries an `X-Request-ID` header: the caller's own if it is 8-64 letters, digits or
 dashes, otherwise a new one. An unexpected error answers 500 with
 `{"detail": "Something went wrong", "request_id": "..."}`; that id finds the request's log lines
-(`app/request_ids.py`, `app/logs.py`).
+(`app/request_ids.py`, `app/logs.py`) and its Sentry report (`app/error_reports.py`).
+
+`GET /health` says the server runs (Render restarts it when this fails, so it never touches the
+database). `GET /health/db` says whether the database answers: `200 {"db": "ok", "ms": 3.1}` or
+`503 {"db": "down"}`, within 2 seconds, with no error text.
 
 ## Auth
 

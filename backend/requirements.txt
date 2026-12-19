@@ -16,5 +16,9 @@ email-validator==2.4.0
 # AI: Google's official Gemini SDK. Only app/ai/gemini.py imports it.
 google-genai==3.11.1
 
+# Error reports to Sentry (app/error_reports.py). Off unless SENTRY_DSN is set. Pinned: its data
+# collection options changed in 3.0, and app/error_reports.py names them.
+sentry-sdk==3.1.0
+
 # IANA timezone database for zoneinfo. Windows and slim Linux images don't ship one.
 tzdata==2026.6
