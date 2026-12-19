@@ -6,12 +6,15 @@ tests use `committed` (real commits, database emptied afterwards).
 """
 
 import asyncio
+import json
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select, update
 
+from app import logs
 from app.ai.client import (
     LLMRequest,
     ProviderError,
@@ -158,6 +161,26 @@ async def test_the_worker_runs_a_job_and_saves_the_result(committed) -> None:
     async with committed.sessions() as session:
         [row] = await session.scalars(select(AIGeneration))
     assert (row.job_id, row.user_id, row.is_demo) == (job_id, asha.id, False)
+
+
+async def test_lines_written_during_a_job_name_it(committed) -> None:
+    lines: list[dict] = []
+
+    class Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            lines.append(json.loads(logs.JsonFormatter().format(record)))
+
+    asha = await person(committed)
+    job_id = await queue(committed, asha)
+    handler = Capture()
+    logging.getLogger("app").addHandler(handler)
+    try:
+        await worker(committed, GOOD).run_once()
+    finally:
+        logging.getLogger("app").removeHandler(handler)
+    [line] = [line for line in lines if line["msg"].startswith("ai.call")]
+    assert (line["job_id"], line["user_id"]) == (str(job_id), str(asha.id))
+    assert logs.current() is None  # nothing left behind for the next job
 
 
 async def test_a_demo_visitors_calls_count_as_the_demos(committed) -> None:

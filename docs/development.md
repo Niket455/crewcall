@@ -22,8 +22,12 @@ pip install -r requirements-dev.txt
 alembic upgrade head
 
 # 5. Run the API -> http://localhost:8000/health and http://localhost:8000/docs
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --no-access-log
 ```
+
+Logs are readable text locally (`INFO app.access request request_id=... route=/tasks/mine
+status=200 ms=12.4`) and JSON in production (`LOG_FORMAT`). The app writes its own access line,
+so `--no-access-log` only turns off uvicorn's duplicate one.
 
 Then the web app, in a second terminal (needs Node 24):
 

@@ -352,6 +352,46 @@ The middleware (incoming id accepted / bad one replaced / header returned / 500 
 formatter (a record with extra fields like `email` or `authorization` comes out without them), and
 one test that captures the access line for a real request.
 
+### 4.4 After slice 3 (built 2026-12-19)
+
+Built as above: `app/logs.py` (log context, `JsonFormatter`, `TextFormatter`, `configure()`) and
+`app/request_ids.py` (`RequestIdMiddleware`, added in `main.py`). The auth dependency and the
+WebSocket login call `logs.set_user()`; the worker sets `job_id`, `user_id` and `demo` for each job,
+so the `ai.call` line carries them. `render.yaml` and `.claude/launch.json` pass `--no-access-log`.
+
+Four things the design didn't spell out, decided while building:
+
+- **Exception messages are never written in JSON.** An error line has `error` (the type) and
+  `stack` (`file:line in function`, last 30 frames). Database errors quote the values they failed
+  on (`Key (email)=(...) already exists`, SQL parameters), so the message is a body in disguise.
+  Text lines keep the full traceback, and production refuses `LOG_FORMAT=text`.
+- **Uvicorn's own WebSocket line is dropped** by a filter: it writes
+  `<client address> - "WebSocket /ws?..." [accepted]` for every socket even with
+  `--no-access-log`. Uvicorn's other lines (`uvicorn.error`: start-up, "connection open") go
+  through our formatter, so they are JSON in production and carry the request id too.
+- **The WebSocket line has `closed_by`** (`server` or `client`) next to `close_code`: "the token
+  expired" (4401 by us) and "the phone went away" (1001 by the client) need different fixes.
+  A socket refused before `accept` writes no line (nothing was opened).
+- **Unhandled errors are logged on `app.errors`**, and the access line of a 500 is at `error`
+  level, so "level=error" finds every failure. If a response had already begun (none of ours
+  stream), it is cut short and the access line still says 500.
+
+The log context is a mutable object in one contextvar, set by the middleware: a contextvar *set*
+in a dependency is not guaranteed to reach the middleware's code after the endpoint returns, a
+field changed on the shared object is.
+
+Checked on the dev server (2026-12-19), text and `LOG_FORMAT=json`: a signed-in demo helper's
+`GET /tasks/mine?done=true&limit=5` with `X-Request-ID: phone-call-0042` wrote
+
+```
+{"ts": "2026-12-19T14:44:26.559Z", "level": "info", "logger": "app.access", "msg": "request", "request_id": "phone-call-0042", "user_id": "219f65ab-...", "demo": true, "method": "GET", "route": "/tasks/mine", "status": 200, "ms": 60.8}
+```
+
+an id with a space was replaced by a new one, a 404 has no `route` (so no path), and a socket
+wrote `"msg": "websocket closed", ..., "close_code": 1000, "closed_by": "client", "seconds_open":
+1.2` with no address anywhere. Tests: `tests/test_logs.py`, `tests/test_request_ids.py`, one in
+`tests/test_jobs.py` and two in `tests/test_config.py`.
+
 ---
 
 ## 5. Error tracking, web error pages, database health

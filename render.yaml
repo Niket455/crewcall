@@ -16,7 +16,9 @@ services:
     # --workers 1: Render can set WEB_CONCURRENCY, which uvicorn would obey, and every extra worker
     # would open its own database connections (see db_pool_size in app/config.py).
     # --ws-max-size: clients only ever send a short login message; the default allows 16 MB.
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --ws-max-size 65536
+    # --no-access-log: uvicorn's line has the client's address and the full path with its query
+    # string; the app writes its own access line with allowed fields only (app/logs.py).
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --ws-max-size 65536 --no-access-log
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION # must be a full version; Render's own default is newer

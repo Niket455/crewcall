@@ -71,3 +71,15 @@ def test_production_refuses_the_fake_model() -> None:
 
 def test_ai_is_off_unless_switched_on() -> None:
     assert Settings(app_env="dev").ai_provider == "off"
+
+
+def test_logs_are_json_in_production_and_text_elsewhere() -> None:
+    assert prod(POOLER).log_format == "json"
+    assert Settings(app_env="dev").log_format == "text"
+    assert Settings(app_env="dev", log_format="json").log_format == "json"
+
+
+def test_production_refuses_text_logs() -> None:
+    # Text lines keep full tracebacks, whose error messages can quote personal data.
+    with pytest.raises(ValueError, match="LOG_FORMAT=text"):
+        Settings(**prod(POOLER).model_dump() | {"log_format": "text"})

@@ -2,12 +2,12 @@
 
 import asyncio
 import contextlib
-import logging
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app import logs
 from app.ai import build_runner
 from app.api import (
     ai,
@@ -27,16 +27,12 @@ from app.db import get_sessionmaker
 from app.errors import AppError
 from app.realtime.hub import Hub
 from app.realtime.listener import Listener
+from app.request_ids import RequestIdMiddleware
 from app.worker import Worker
 
-# Our own log lines (app.*) at INFO, e.g. one per model call. Uvicorn only sets up its own loggers;
-# without this, Python would print warnings and errors only.
-_app_logger = logging.getLogger("app")
-if not _app_logger.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
-    _app_logger.addHandler(_handler)
-    _app_logger.setLevel(logging.INFO)
+# Our lines (app.*) at INFO and uvicorn's, through one formatter that writes only allowed fields
+# (app/logs.py). Uvicorn sets up its own logging before importing this module, so this wins.
+logs.configure(get_settings().log_format or "text")
 
 
 @contextlib.asynccontextmanager
@@ -74,6 +70,8 @@ app.include_router(jobs.router)
 app.include_router(ai.router)
 app.include_router(internal.router)
 app.include_router(ws.router)
+# Outermost of ours: every request gets its id before anything else runs.
+app.add_middleware(RequestIdMiddleware)
 
 
 @app.exception_handler(AppError)

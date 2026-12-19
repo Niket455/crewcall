@@ -75,7 +75,7 @@ cd backend
 python -m venv .venv; .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 alembic upgrade head
-uvicorn app.main:app --reload    # the API on :8000
+uvicorn app.main:app --reload --no-access-log    # the API on :8000
 ```
 
 Then, in a second terminal, the web app on http://localhost:3000:

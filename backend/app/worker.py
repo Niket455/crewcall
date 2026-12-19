@@ -14,6 +14,7 @@ from datetime import timedelta
 from sqlalchemy import ColumnElement, delete, func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import logs
 from app.ai.client import (
     InvalidOutput,
     ProviderError,
@@ -108,6 +109,10 @@ class Worker:
             is_demo=bool(user and user.is_demo),
             job_id=job.id,
         )
+        # Every line written while the job runs (the ai.call line, a crash) names the job.
+        token = logs.start(
+            logs.LogContext(job_id=job.id, user_id=job.user_id, demo=caller.is_demo or None)
+        )
         try:
             await self._run(job, caller)
         except asyncio.CancelledError:
@@ -115,6 +120,8 @@ class Worker:
             with contextlib.suppress(Exception):
                 await asyncio.shield(self._give_back(job))
             raise
+        finally:
+            logs.end(token)
         return True
 
     async def _run(self, job: Job, caller: Caller) -> None:

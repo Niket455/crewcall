@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     ai_user_hourly_limit: int = Field(default=10, ge=1)  # AI requests per person per hour
     ai_concurrency: int = Field(default=1, ge=1)  # jobs the worker runs at once
 
+    # Log lines (app/logs.py): "json" for a log tool, "text" for a terminal. Unset = json in
+    # production, text elsewhere. Production refuses text: its tracebacks include error messages,
+    # which can quote personal data.
+    log_format: Literal["text", "json"] | None = None
+
     @model_validator(mode="after")
     def _refuse_dev_settings_outside_dev(self) -> "Settings":
         # "JWT_SECRET=" in .env means "not set", never "empty key".
@@ -80,8 +85,12 @@ class Settings(BaseSettings):
             self.web_proxy_secret = DEV_WEB_PROXY_SECRET
         if self.ai_provider == "gemini" and not self.gemini_api_key.strip():
             raise ValueError("Set GEMINI_API_KEY, or AI_PROVIDER=off.")
+        if self.log_format is None:
+            self.log_format = "text" if self.app_env in ("dev", "test") else "json"
         if self.app_env in ("dev", "test"):
             return self
+        if self.log_format == "text":
+            raise ValueError("LOG_FORMAT=text is for development; use json (or leave it unset).")
         if self.ai_provider == "fake":
             raise ValueError("AI_PROVIDER=fake gives made-up answers; use gemini or off.")
         for name, value, dev_value in (

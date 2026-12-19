@@ -2,6 +2,11 @@
 
 What the backend does and why. Interactive docs run at `/docs` on a local server.
 
+Every response carries an `X-Request-ID` header: the caller's own if it is 8-64 letters, digits or
+dashes, otherwise a new one. An unexpected error answers 500 with
+`{"detail": "Something went wrong", "request_id": "..."}`; that id finds the request's log lines
+(`app/request_ids.py`, `app/logs.py`).
+
 ## Auth
 
 | Endpoint | What it does |

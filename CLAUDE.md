@@ -66,7 +66,8 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
 first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
-(slices 1-2 of 6 built: faster queries, paging; then logs, error tracking, Playwright, drag-and-drop).
+(slices 1-3 of 6 built: faster queries, paging, request ids + JSON logs; then error tracking,
+Playwright, drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -303,6 +304,20 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     helpers in `src/lib/paging.ts`. The first done page loads with My Tasks (not on opening
     Done) so Undo stays instant. Keys: `taskKeys.mineOpen` / `mineDone` under the prefix
     `taskKeys.mine`; `patchTask` updates both; `mergeMyTasks` shows each task once.
+  - Slice 3, request ids + logs (built). `app/request_ids.py`: pure ASGI `RequestIdMiddleware`
+    (not BaseHTTPMiddleware): `X-Request-ID` kept only if `^[A-Za-z0-9-]{8,64}$`, else uuid4 hex;
+    echoed as a header and in 500 bodies (`{"detail": "Something went wrong", "request_id"}`);
+    one `app.access` line per request (method, route TEMPLATE, status, ms) and per accepted
+    WebSocket (close_code, closed_by, seconds_open); unhandled errors on `app.errors`.
+    `app/logs.py`: `LogContext` (mutable object in a contextvar: request_id, user_id, demo,
+    job_id; `logs.set_user()` in `get_current_user` and the WS login; the worker sets the job's).
+    The formatter writes only names in `logs.FIELDS`: a new field means adding it there, and it
+    must be an id, number or template, never headers, cookies, tokens, emails, names, IPs, paths,
+    query strings, bodies or AI text. JSON (prod default, `LOG_FORMAT`) writes an exception as
+    type + stack only, never its message; prod refuses `text`. Uvicorn's handlers are replaced by
+    ours and its `<address> - "WebSocket ..."` line is filtered out; uvicorn runs with
+    `--no-access-log` (render.yaml, launch.json). Test lines with a handler that formats at emit
+    time (the context is gone afterwards), as in `tests/test_request_ids.py`.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

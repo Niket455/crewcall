@@ -8,6 +8,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import logs
 from app.config import get_settings
 from app.db import get_session
 from app.demo import check_demo_request
@@ -43,6 +44,7 @@ async def get_current_user(
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
         raise _unauthorized()
+    logs.set_user(user.id, user.is_demo)  # every log line of this request names the user
     if user.is_demo:
         check_demo_request(request)
     return user

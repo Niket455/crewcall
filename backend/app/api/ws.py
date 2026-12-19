@@ -24,6 +24,7 @@ from typing import Literal
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError
 
+from app import logs
 from app.db import get_sessionmaker
 from app.models import User
 from app.realtime.hub import (
@@ -88,6 +89,7 @@ async def _log_in(websocket: WebSocket) -> tuple[AccessToken, User]:
         user = await session.get(User, token.user_id)
     if user is None or not user.is_active:
         raise RefusedError(CloseCode.UNAUTHENTICATED)
+    logs.set_user(user.id, user.is_demo)  # for the line written when the socket closes
     return token, user
 
 
