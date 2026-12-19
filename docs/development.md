@@ -125,6 +125,7 @@ web/              Next.js app
   src/lib/queries/ TanStack Query hooks, one file per area (teams, ...)
   src/lib/live/   the live connection, and which lists each change refreshes
   src/components/ shared UI; components/ui/ holds shadcn components (our own copies)
+  e2e/            Playwright smoke tests (playwright.config.ts; see "Browser tests" below)
 docs/             api.md, web-app.md, ai.md, hosting.md, deploy.md (how to put it online for $0),
                   images/
 CLAUDE.md         design rules and conventions
@@ -133,7 +134,7 @@ docker/           Postgres init scripts (creates crewcall_test)
 infra/supabase/   cron.sql: pg_cron jobs (the scan every minute, the demo every 6 hours, cleanup)
 docker-compose.yml       local Postgres
 .env.example             env vars template
-.github/workflows/ci.yml lint, migration check and tests on every push/PR
+.github/workflows/ci.yml lint, migration check, tests and browser tests on every push/PR
 ```
 
 ## Database migrations
@@ -166,3 +167,43 @@ How the tests work:
   sends a NOTIFY only on a real commit, so it runs a real server and empties the tables after.
 - Shared fixtures in `tests/conftest.py` build a team with an owner, a planner, a member, a
   pending user and an outsider, plus a sample wedding plan. Every permission rule has a test.
+
+## Browser tests (Playwright)
+
+Five smoke tests in `web/e2e/` walk the main paths in Chromium, at phone size and desktop size,
+against a **production build** of the web app and a local API on a throwaway seeded database. In
+CI that's the `e2e` job, and Render and Vercel deploy only when it's green. Why and what each test
+proves: [phase-6-hardening.md](phase-6-hardening.md) section 6.
+
+They never run against the live site: `web/playwright.config.ts` refuses any `E2E_BASE_URL` that
+isn't `localhost` or `127.0.0.1`. They write to the database (tasks, statuses, alerts), so give
+them their own: below, `crewcall_e2e`, with the API on :8001 and the web app on :3100, next to
+your normal dev servers.
+
+Run in Git Bash (Windows) or any shell on macOS/Linux, from the repo root, with Postgres up. The
+empty Sentry variables keep test errors out of Sentry: they beat the DSNs in `.env` and
+`web/.env.local` (PowerShell would delete an empty variable instead, so the files would win).
+
+```bash
+docker exec crewcall-db-1 psql -U crewcall -d postgres -c "create database crewcall_e2e"  # once
+export DATABASE_URL=postgresql://crewcall:crewcall@localhost:5432/crewcall_e2e
+export SEED_PASSWORD=e2e-only-seed-password SENTRY_DSN= NEXT_PUBLIC_SENTRY_DSN= AI_PROVIDER=off
+export API_URL=http://localhost:8001 NEXT_PUBLIC_WS_URL=ws://localhost:8001/ws
+export E2E_BASE_URL=http://localhost:3100
+
+(cd backend && alembic upgrade head && python scripts/seed_dev.py --reset)
+# Two more terminals, same exports. On Windows the API needs the selector event loop.
+(cd backend && uvicorn app.main:app --port 8001 --no-access-log --loop asyncio:SelectorEventLoop)
+(cd web && npm run build && npx next start -p 3100)
+
+cd web
+npx playwright install chromium   # once
+npm run e2e                       # -g "planner" for one test; --headed to watch
+npx playwright show-trace test-results/<test>/trace.zip   # after a failure
+```
+
+- Rebuild and restart the web app after changing its code: `next start` serves the last build.
+- Every request comes from the same "visitor", and the API allows 100 logins per visitor in 15
+  minutes. A run uses about 12. If tests start failing with 429 on `/auth/login`, restart the API.
+- Selectors are roles and labels (`getByRole("button", { name: "Start" })`), the words a person
+  reads, never CSS classes. No fixed sleeps: `expect(...)` waits up to 10 s for the screen.

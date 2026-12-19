@@ -48,6 +48,9 @@ Keep this the **only** free service in the Render workspace. Staying awake takes
    | `WEB_PROXY_SECRET` | the same value as in Render |
 
 3. Deploy. After changing any of them, redeploy: a restart isn't enough.
+4. Settings -> Deployment Checks: add the GitHub checks `backend`, `web` and `e2e` (they appear
+   after CI has run once). From then on a build reaches the production domain only when CI is
+   green.
 
 ## 4. Supabase again: the clock
 
@@ -75,8 +78,13 @@ It deletes their workspace and prints the SQL that removes the two accounts.
 
 - **API:** a push to `main` that changes `backend/` deploys once CI is green. Migrations run during
   the build; a failed one cancels the deploy.
-- **Web app:** every push to `main` deploys, without waiting for the API. So an API change must
-  keep working with the previous web app, and the other way round.
+- **Web app:** Vercel builds every push to `main` at once, but its **Deployment Checks** (project
+  Settings -> Deployment Checks) keep the build off the production domain until the GitHub checks
+  `backend`, `web` and `e2e` pass. Render and Vercel don't wait for each other, so an API change
+  must still keep working with the previous web app, and the other way round. In an emergency,
+  "Force Promote" on the deployment skips the wait.
+- **Browser tests (`e2e`)** run the real app in Chromium against a throwaway database in CI,
+  never against this site: see [development.md](development.md), "Browser tests".
 - **Database connections:** 15 in total. Each API server uses up to 6, and two overlap during a
   deploy. Raise `DB_POOL_SIZE` only if the Supabase pool is larger.
 - **No automatic backups** on the free plan. Make one with `pg_dump` before a risky migration.

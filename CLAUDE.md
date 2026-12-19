@@ -23,7 +23,7 @@ as the code that needs them.
 | Mobile (planned) | Expo (React Native), same API |
 | AI | Gemini free tier (`google-genai`) behind our own wrapper, `app/ai/` (off unless `AI_PROVIDER` is set) |
 | Errors | Sentry free plan, EU region (`sentry-sdk`, `@sentry/nextjs`); off unless a DSN is set |
-| Quality | pytest, ruff, GitHub Actions CI |
+| Quality | pytest, Vitest, Playwright (CI smoke test, gates deploys), ruff, GitHub Actions CI |
 
 ## Data model
 Workspace (owner) -> Team (join_code) -> TeamMember (role: planner|member, status: pending|approved)
@@ -67,8 +67,8 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
 first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
-(slices 1-4 of 6 built: faster queries, paging, request ids + JSON logs, error tracking; then
-Playwright, drag-and-drop).
+(slices 1-5 of 6 built: faster queries, paging, request ids + JSON logs, error tracking,
+Playwright smoke test; then drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -114,7 +114,8 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     (backend/) then `npm run gen:api` (web/); commit both files.
   - Next.js 16.5 here: read `web/node_modules/next/dist/docs/` before using an API (Cache
     Components is on; session-dependent UI is client-side and starts in a "loading" state).
-  - Web commands (from `web/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+  - Web commands (from `web/`): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+    `npm run e2e` (needs a running API + production build; docs/development.md "Browser tests").
     `typecheck` runs `next typegen` first: globals like `LayoutProps` live in gitignored `.next/`.
   - **UI must be simple enough for non-tech-savvy helpers**: members land on
     My Tasks with big Start / Done / Stuck buttons; plain words (To do / Doing / Stuck / Done,
@@ -204,7 +205,8 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     - To test as two people side by side, open `http://priya.localhost:3000`: it has its own
       cookies, so a second person can sign in without logging the first out
       (`127.0.0.1:3000` does not work: Next dev blocks its scripts).
-- Phase 7 (deploy; every push to `main` goes live: Vercel at once, Render after CI):
+- Phase 7 (deploy; every push to `main` goes live once CI is green: Render via `checksPass`,
+  Vercel via its Deployment Checks on `backend`, `web`, `e2e`):
   - Hosting: `render.yaml`, `web/vercel.json` (sin1), `docs/deploy.md`, cron history cleanup in
     `cron.sql`. Pool is a hard 5 (`DB_POOL_SIZE`) + 1 listener, because Supabase's free session
     pooler allows 15 and two servers overlap during a deploy; always one uvicorn worker. Argon2
@@ -335,6 +337,19 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     `{error: unknown, retry}` in Next 16.5) reports with its own `event_id` and shows its first 8
     characters (else Next's digest); `not-found.tsx`. `ApiError.requestId` is set for 5xx from the
     body or `X-Request-ID`, and `errorText` adds "Code: xxxxxxxx". Words in `PAGE_TROUBLE`.
+  - Slice 5, Playwright smoke test (built; details in design 6.1). CI job `e2e`: Postgres
+    service, migrations, `seed_dev.py` (`SEED_PASSWORD` a plain CI value), uvicorn on :8000 (waits
+    for `/health/db`), `npm run build` + `npm start` on :3000, `npm run e2e`; on failure it prints
+    both server logs and uploads `playwright-traces`. The job has no secrets: API and web run on
+    their dev defaults. `web/playwright.config.ts` refuses any `E2E_BASE_URL` that isn't
+    localhost/127.0.0.1; projects `phone` (Pixel 7) and `desktop`, Chromium only; `workers: 1`,
+    one retry in CI, trace kept on failure. Tests in `web/e2e/smoke.spec.ts`, helpers in
+    `support.ts`: each test makes its own uniquely named task through `/api` as Arjun, people
+    come from the seed (Arjun planner, Mohan helper, Wedding Crew). Role/label selectors, no
+    fixed sleeps. A run logs in ~12 times; the API allows 100 per visitor per 15 min, so locally
+    restart the API on 429s. Local run: docs/development.md "Browser tests" (own database
+    `crewcall_e2e`, API :8001, web :3100). Renaming a button or label that a test uses means
+    editing the test in the same change.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

@@ -43,7 +43,7 @@ flowchart LR
 | Backend | Python 3.13, FastAPI, SQLAlchemy 2.1 (async), psycopg 3, Alembic |
 | Database | Postgres 17, also used for scheduling (pg_cron) and live updates (LISTEN/NOTIFY) |
 | Web | Next.js 16, TypeScript, TanStack Query, Tailwind, shadcn/ui |
-| Quality | pytest against a real Postgres, Vitest, ruff, ESLint, GitHub Actions |
+| Quality | pytest against a real Postgres, Vitest, Playwright, ruff, ESLint, GitHub Actions |
 
 ## Design choices worth a look
 
@@ -61,6 +61,10 @@ flowchart LR
   the fields you changed. [`only-changed.ts`](web/src/lib/only-changed.ts)
 - **The public demo is closed by default.** A test walks every endpoint, so a new one can't open up to
   strangers by accident. [`demo.py`](backend/app/demo.py)
+- **A broken main screen can't go live.** Before every deploy, a real browser signs in as a helper and a
+  planner on a throwaway copy of the app, at phone and desktop size, and walks the main paths, including
+  a live update between two people. The API and the web app both wait for it.
+  [`smoke.spec.ts`](web/e2e/smoke.spec.ts)
 - **It runs for $0.** That means 15 database connections, 512 MB of memory and a tenth of a CPU, which
   shaped the connection pool, password hashing and deploys. [docs/hosting.md](docs/hosting.md)
 

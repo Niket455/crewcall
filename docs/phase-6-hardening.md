@@ -569,6 +569,56 @@ Goal: catch "the build works but a main screen is broken" before Render and Verc
   CI passes, this test **gates deploys** (decision D6). To keep it from being flaky: role/label
   selectors (which our labelled buttons make easy), no fixed sleeps, one retry in CI.
 
+### 6.1 After slice 5 (built 2026-12-20)
+
+- **Vercel waits for CI too (Niket's decision, 2026-12-20).** Vercel builds every push at once and
+  never waited for GitHub Actions, so gating only Render would have let a broken screen (what this
+  test catches most) go live on the web while the API waited. Vercel's **Deployment Checks**
+  (project Settings) keep a new build off the production domain until the named GitHub checks
+  pass: `backend`, `web` and `e2e`. Side effect: web and API now both go live after CI, which
+  shortens the time a new web app talks to an old API. "Force Promote" on a deployment skips the
+  wait in an emergency. Rejected: deploying to Vercel from GitHub Actions with a Vercel token (a
+  live secret in CI, which this job is designed never to have). This is a dashboard setting, so
+  it lives in Vercel, not in this repo (docs/deploy.md, "Afterwards").
+- **Files.** `web/playwright.config.ts` (refuses any `E2E_BASE_URL` that isn't `localhost` /
+  `127.0.0.1`; projects `phone` = Pixel 7, `desktop` = 1280 x 800, both Chromium), `web/e2e/
+  smoke.spec.ts` (the five tests), `web/e2e/support.ts` (seed people, `signIn` through the real
+  login page, `taskCard`, set-up through `/api`), `npm run e2e`, CI job `e2e` in
+  `.github/workflows/ci.yml`.
+- **Each test makes its own task** (unique title, through the API as Arjun) instead of relying on
+  a seed task's state, so tests don't depend on each other, on their order or on the clock, and
+  a retry starts clean. The seed only supplies people and the wedding.
+- **What each test proves** (both screen sizes):
+  1. Helper: Start -> card says Doing -> Undo -> To do, and still To do after a reload (saved, not
+     only shown).
+  2. Planner: home -> Wedding Crew -> the event's card -> **Tasks** tab -> Add task -> "Who does
+     it?" = Mohan -> the card shows "Mohan Lal". (The design said "Plan tab"; "Add task" lives on
+     the Tasks tab, so the test uses that.)
+  3. A task due within 2 hours + `POST /internal/scan` with the dev secret -> "Alerts, N new" ->
+     tapping the alert opens that task's drawer.
+  4. Live update: the helper's page waits for its WebSocket to open; the planner marks the task
+     Stuck in another browser context; the helper's card says Stuck within 10 s with no page load.
+     Polling (60 s) can't pass that, so only the WebSocket hint can.
+  5. `/no-such-page-here` -> status 404 + "We couldn't find that page" -> "Go to my tasks" works.
+- **Choices.** `workers: 1` (one API process; the live-update timing stays honest; a run takes
+  under a minute). `retries: 1` only in CI: a slow runner gets a second chance, a real break fails
+  twice. `trace: retain-on-failure` + screenshots; CI uploads `test-results/` and the HTML report
+  as the `playwright-traces` artifact (14 days) and prints both server logs. `forbidOnly` in CI.
+  The API runs with its development defaults (dev secrets, AI off, no Sentry DSN); the web build's
+  defaults match, so the job needs no secret at all. `SEED_PASSWORD` is a plain value: the
+  database lives for one job.
+- **The login limit.** Every request in the job is the same "direct" visitor, and the API allows
+  100 logins per visitor per 15 minutes (Phase 7). A run logs in 12 times (UI log-ins, plus one API
+  log-in cached per worker), at most ~24 with every retry. Locally, many runs in a row hit it
+  (429 on `/auth/login`): restart the API to reset it.
+- **Proved it catches a bug** (locally, 2026-12-20): Start's `onClick` changed to send the
+  current status (a silent no-op). The helper test failed at both sizes, and again on its retry
+  ("Doing" never appeared); the other eight passed. Reverted, rebuilt: 10 of 10. Earlier, 30 of
+  30 in `--repeat-each 3`. The same check on GitHub (a throwaway branch, watch the job fail,
+  delete the branch) happens once the job is pushed.
+- **Time.** Locally the tests take ~50 s; on GitHub the job is expected at 4-5 minutes, mostly
+  installs and the build, running alongside the other two jobs.
+
 ---
 
 ## 7. Board drag-and-drop (last, brief)
