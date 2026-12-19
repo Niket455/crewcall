@@ -101,7 +101,14 @@ async def main() -> None:
         )
         for who, name in ((busy, "busy helper"), (typical, "typical member")):
             await measure(
-                f"/tasks/mine, {name}", session, lambda w=who: tasks.list_my_tasks(session, w)
+                f"/tasks/mine (open), {name}",
+                session,
+                lambda w=who: tasks.list_my_tasks(session, w),
+            )
+            await measure(
+                f"/tasks/mine?done=true, first 50, {name}",
+                session,
+                lambda w=who: tasks.list_my_tasks(session, w, done=True),
             )
         for who, name in ((owner, "owner"), (busy, "busy helper")):
             await measure(

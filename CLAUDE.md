@@ -66,7 +66,7 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
 first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
-(slice 1 of 6 built: faster queries; then paging, logs, error tracking, Playwright, drag-and-drop).
+(slices 1-2 of 6 built: faster queries, paging; then logs, error tracking, Playwright, drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -131,9 +131,10 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
   - "My tasks" is the first section of `/` (`components/tasks/my-tasks.tsx`),
     grouped Late / Today / Coming up / No due time / Done (folded), in each event's timezone
     (`src/lib/my-tasks.ts`). `GET /tasks/mine` returns `MyTaskOut` (TaskOut + event_name,
-    event_timezone, team_id, team_name, function_name, my_role) from one joined query. Its
+    event_timezone, team_id, team_name, function_name, my_role) from one joined query (open
+    tasks; done ones are paged, see Phase 6 slice 2). Its
     drawer (shared `TaskSheet`) has status, details, comments, history; planners get "Open in
-    the event to edit". `useSetTaskStatus()` patches both the event list and `taskKeys.mine`
+    the event to edit". `useSetTaskStatus()` patches the event list and both My Tasks
     caches (`patchTask`);
   - Planner dashboard: `GET /teams/{id}/dashboard` (planners only; members 403,
     pending/outsiders 404) in `app/services/dashboard.py`, 5 queries however many events. Covers
@@ -295,6 +296,13 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     visibility. Partial indexes: `ix_tasks_open_assignee`, `ix_tasks_done_assignee`,
     `ix_notifications_unread_user`. No indexes on `activity_log.actor_id` / `comments.author_id`
     on purpose: they only help deleting users, which nothing does; add them with that feature.
+  - Slice 2, paging (built). `GET /tasks/mine` = all open tasks (unpaged: the work in hand);
+    `?done=true&limit&before=<completed_at>` = done tasks newest finished first. Comments:
+    `limit` + `before`, newest page first, oldest first inside a page. Web: `useMyDoneTasks()` and
+    `useComments()` are `useInfiniteQuery` ("Show more done tasks", "Show earlier comments");
+    helpers in `src/lib/paging.ts`. The first done page loads with My Tasks (not on opening
+    Done) so Undo stays instant. Keys: `taskKeys.mineOpen` / `mineDone` under the prefix
+    `taskKeys.mine`; `patchTask` updates both; `mergeMyTasks` shows each task once.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

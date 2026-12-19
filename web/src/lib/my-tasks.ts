@@ -29,6 +29,16 @@ export function myTaskGroup(task: Groupable, now: Date = new Date()): MyTaskGrou
 }
 
 /**
+ * One list from the two halves of My Tasks (open tasks + loaded pages of done ones), each task
+ * once. Right after a status change a task can sit in both until the next refetch moves it; the
+ * open list's copy wins (that's where an optimistic change lands first).
+ */
+export function mergeMyTasks<T extends { id: string }>(open: T[], done: T[]): T[] {
+  const seen = new Set(open.map((t) => t.id));
+  return [...open, ...done.filter((t) => !seen.has(t.id))];
+}
+
+/**
  * Tasks per group. Open groups keep the API's order (soonest due first); Done shows the most
  * recently finished first, since that's what someone checking their work looks for.
  */

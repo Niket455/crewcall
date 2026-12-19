@@ -497,7 +497,8 @@ export interface paths {
         };
         /**
          * List My Tasks
-         * @description 'My Tasks': everything assigned to me, across all my teams, soonest due first.
+         * @description 'My Tasks', across all my teams: open tasks soonest due first (all of them), or with
+         *     done=true my done tasks, most recently finished first, a page at a time.
          */
         get: operations["list_my_tasks_tasks_mine_get"];
         put?: never;
@@ -554,7 +555,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Comments */
+        /**
+         * List Comments
+         * @description The newest `limit` comments older than `before`, oldest first within the page.
+         */
         get: operations["list_comments_tasks__task_id__comments_get"];
         put?: never;
         /** Add Comment */
@@ -2690,7 +2694,14 @@ export interface operations {
     };
     list_my_tasks_tasks_mine_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description false: all open tasks; true: done ones, paged */
+                done?: boolean;
+                /** @description Done tasks only */
+                limit?: number;
+                /** @description Done tasks finished before this (paging: the oldest completed_at) */
+                before?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2704,6 +2715,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyTaskOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2840,7 +2860,11 @@ export interface operations {
     };
     list_comments_tasks__task_id__comments_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description Return entries older than this (paging) */
+                before?: string | null;
+            };
             header?: never;
             path: {
                 task_id: string;

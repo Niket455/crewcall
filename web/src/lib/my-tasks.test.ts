@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupMyTasks, myTaskGroup } from "./my-tasks";
+import { groupMyTasks, mergeMyTasks, myTaskGroup } from "./my-tasks";
 
 const JAIPUR = "Asia/Kolkata";
 const NEW_YORK = "America/New_York";
@@ -52,5 +52,14 @@ describe("groupMyTasks", () => {
     expect(groups.today).toEqual([c, d]);
     expect(groups.done).toEqual([b, a]);
     expect(groups.late).toEqual([]);
+  });
+});
+
+describe("mergeMyTasks", () => {
+  it("shows each task once; the open list's copy wins while a change settles", () => {
+    const open = [{ id: "a", status: "done" }, { id: "b", status: "todo" }]; // "a" just marked done
+    const done = [{ id: "a", status: "done" }, { id: "c", status: "done" }];
+    expect(mergeMyTasks(open, done)).toEqual([...open, { id: "c", status: "done" }]);
+    expect(mergeMyTasks([], done)).toEqual(done);
   });
 });

@@ -68,7 +68,7 @@ describe("useChangeStatus", () => {
     const task = makeTask({ status: "todo" });
     queryClient.setQueryData(taskKeys.eventTasks("e1"), [task]);
     // The same task is also on My Tasks, with its extra fields.
-    queryClient.setQueryData(taskKeys.mine, [{ ...task, event_name: "Rao Wedding" }]);
+    queryClient.setQueryData(taskKeys.mineOpen, [{ ...task, event_name: "Rao Wedding" }]);
     let answer!: () => void;
     const answered = new Promise<void>((resolve) => (answer = resolve));
     fetchMock.mockImplementation(async (request: Request) => {
@@ -92,7 +92,7 @@ describe("useChangeStatus", () => {
       queryClient.getQueryData<(typeof task)[]>(taskKeys.eventTasks("e1"))?.[0].status;
     await waitFor(() => expect(status()).toBe("in_progress"));
     type Row = { status: string; event_name: string };
-    const [mine] = queryClient.getQueryData<Row[]>(taskKeys.mine)!;
+    const [mine] = queryClient.getQueryData<Row[]>(taskKeys.mineOpen)!;
     expect(mine).toMatchObject({ status: "in_progress", event_name: "Rao Wedding" });
     expect(toast.success).not.toHaveBeenCalled(); // still waiting for the API
     answer();

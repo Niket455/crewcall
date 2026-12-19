@@ -61,8 +61,15 @@ async def add_comment(task_id: uuid.UUID, data: CommentIn, user: CurrentUser, se
 
 
 @router.get("/tasks/{task_id}/comments", response_model=list[CommentOut], tags=["comments"])
-async def list_comments(task_id: uuid.UUID, user: CurrentUser, session: SessionDep):
-    rows = await comment_service.list_comments(session, user, task_id)
+async def list_comments(
+    task_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    limit: Limit = 50,
+    before: Before = None,
+):
+    """The newest `limit` comments older than `before`, oldest first within the page."""
+    rows = await comment_service.list_comments(session, user, task_id, limit=limit, before=before)
     return [comment_out(*row) for row in rows]
 
 

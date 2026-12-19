@@ -125,10 +125,23 @@ async def list_event_tasks(
 MyTaskRow = tuple[Task, Event, Team, str | None, TeamRole]
 
 
-async def list_my_tasks(session: AsyncSession, user: User) -> list[MyTaskRow]:
+async def list_my_tasks(
+    session: AsyncSession,
+    user: User,
+    *,
+    done: bool = False,
+    limit: int = 50,
+    before: datetime | None = None,
+) -> list[MyTaskRow]:
     """Tasks assigned to the caller, across every team they are still an approved member of,
     each with its event, team, function name and the caller's role there. My teams first (see
-    `MyTeams`), then one query."""
+    `MyTeams`), then one query.
+
+    done=False: every open task, soonest due first, not paged: it's the work in flight, and My
+    Tasks groups all of it (Late / Today / Coming up / No due time).
+    done=True: done tasks, most recently finished first, `limit` at a time; pass the oldest
+    `completed_at` you have as `before` for the next page. Done tasks only pile up, so they page.
+    """
     teams = await get_my_teams(session, user)
     if not teams.roles:
         return []
@@ -138,8 +151,17 @@ async def list_my_tasks(session: AsyncSession, user: User) -> list[MyTaskRow]:
         .join(Team, Team.id == Event.team_id)
         .outerjoin(Function, Function.id == Task.function_id)
         .where(Task.assignee_id == user.id, Event.team_id.in_(teams.ids))
-        .order_by(Task.due_at.asc().nulls_last(), Task.created_at)
     )
+    if done:
+        query = query.where(Task.status == TaskStatus.DONE)
+        if before is not None:
+            query = query.where(Task.completed_at < before)
+        # Same order as ix_tasks_done_assignee, so a page is read straight from the index.
+        query = query.order_by(Task.completed_at.desc(), Task.id.desc()).limit(limit)
+    else:
+        query = query.where(Task.status != TaskStatus.DONE).order_by(
+            Task.due_at.asc().nulls_last(), Task.created_at
+        )
     return [
         (task, event, team, function_name, teams.roles[team.id])
         for task, event, team, function_name in await session.execute(query)

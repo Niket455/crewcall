@@ -11,11 +11,17 @@ import { Detail, StatusPicker, TaskSheet } from "@/components/tasks/task-drawer"
 import { TaskHistory } from "@/components/tasks/task-history";
 import { useChangeStatus } from "@/components/tasks/use-change-status";
 import { useGoneTask } from "@/components/tasks/use-gone-task";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
 import { durationLabel, whenLabel } from "@/lib/event-time";
-import { GROUP_LABEL, GROUP_ORDER, groupMyTasks, type MyTaskGroup } from "@/lib/my-tasks";
-import { type MyTask, useMyTasks } from "@/lib/queries/tasks";
+import {
+  GROUP_LABEL,
+  GROUP_ORDER,
+  groupMyTasks,
+  mergeMyTasks,
+  type MyTaskGroup,
+} from "@/lib/my-tasks";
+import { type MyTask, useMyDoneTasks, useMyTasks } from "@/lib/queries/tasks";
 import { useMembers } from "@/lib/queries/teams";
 import { PRIORITY_LABEL } from "@/lib/task-words";
 import { useUrlParam } from "@/lib/use-url-param";
@@ -33,6 +39,8 @@ export function myTaskPart(task: Pick<MyTask, "function_name" | "event_name">): 
  */
 export function MyTasks({ userId }: { userId: string }) {
   const tasks = useMyTasks();
+  const done = useMyDoneTasks();
+  const all = tasks.data ? mergeMyTasks(tasks.data, done.data?.pages.flat() ?? []) : undefined;
   const drawer = useUrlParam("task");
   const { change } = useChangeStatus();
 
@@ -52,14 +60,20 @@ export function MyTasks({ userId }: { userId: string }) {
   const error = blockingError(tasks);
   let body: React.ReactNode;
   if (error) body = <p role="alert">{errorText(error)}</p>;
-  else if (!tasks.data) body = <p className="text-muted-foreground">Loading your tasks…</p>;
-  else if (tasks.data.length === 0) {
+  else if (!all) body = <p className="text-muted-foreground">Loading your tasks…</p>;
+  else if (all.length === 0 && !done.hasNextPage) {
     body = <p className="text-lg text-muted-foreground">Nothing given to you right now.</p>;
   } else {
-    const groups = groupMyTasks(tasks.data);
+    const groups = groupMyTasks(all);
+    const openGroups = GROUP_ORDER.filter((g) => g !== "done" && groups[g].length > 0);
+    // "50+" while older done tasks are still on the server.
+    const doneCount = `${groups.done.length}${done.hasNextPage ? "+" : ""}`;
     body = (
       <div className="flex flex-col gap-6">
-        {GROUP_ORDER.filter((g) => g !== "done" && groups[g].length > 0).map((g) => (
+        {openGroups.length === 0 && (
+          <p className="text-lg text-muted-foreground">Nothing to do right now.</p>
+        )}
+        {openGroups.map((g) => (
           <TaskGroup key={g} group={g} count={groups[g].length}>
             {groups[g].map(card)}
           </TaskGroup>
@@ -67,16 +81,28 @@ export function MyTasks({ userId }: { userId: string }) {
         {groups.done.length > 0 && (
           <details className="rounded-xl ring-1 ring-foreground/10">
             <summary className="flex h-12 cursor-pointer items-center px-3 text-lg font-semibold">
-              {GROUP_LABEL.done} · {groups.done.length}
+              {GROUP_LABEL.done} · {doneCount}
             </summary>
-            <div className="flex flex-col gap-3 p-3 pt-0">{groups.done.map(card)}</div>
+            <div className="flex flex-col gap-3 p-3 pt-0">
+              {groups.done.map(card)}
+              {done.hasNextPage && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  disabled={done.isFetchingNextPage}
+                  onClick={() => done.fetchNextPage()}
+                >
+                  {done.isFetchingNextPage ? "Loading…" : "Show more done tasks"}
+                </Button>
+              )}
+            </div>
           </details>
         )}
       </div>
     );
   }
 
-  const open = drawer.value ? tasks.data?.find((t) => t.id === drawer.value) : undefined;
+  const open = drawer.value ? all?.find((t) => t.id === drawer.value) : undefined;
   const gone = useGoneTask(drawer.value, open);
 
   return (
@@ -90,7 +116,8 @@ export function MyTasks({ userId }: { userId: string }) {
         {open ? (
           <MyTaskView key={open.id} task={open} userId={userId} />
         ) : (
-          !tasks.isPending && (
+          !tasks.isPending &&
+          !done.isPending && (
             <p role="status" className="text-lg">
               {gone
                 ? "This task just left your list. A planner gave it to someone else or deleted it."

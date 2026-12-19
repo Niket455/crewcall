@@ -3896,8 +3896,55 @@
     },
     "/tasks/mine": {
       "get": {
-        "description": "'My Tasks': everything assigned to me, across all my teams, soonest due first.",
+        "description": "'My Tasks', across all my teams: open tasks soonest due first (all of them), or with\ndone=true my done tasks, most recently finished first, a page at a time.",
         "operationId": "list_my_tasks_tasks_mine_get",
+        "parameters": [
+          {
+            "description": "false: all open tasks; true: done ones, paged",
+            "in": "query",
+            "name": "done",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "false: all open tasks; true: done ones, paged",
+              "title": "Done",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Done tasks only",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Done tasks only",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Done tasks finished before this (paging: the oldest completed_at)",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Done tasks finished before this (paging: the oldest completed_at)",
+              "title": "Before"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3912,6 +3959,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -4154,6 +4211,7 @@
     },
     "/tasks/{task_id}/comments": {
       "get": {
+        "description": "The newest `limit` comments older than `before`, oldest first within the page.",
         "operationId": "list_comments_tasks__task_id__comments_get",
         "parameters": [
           {
@@ -4164,6 +4222,37 @@
               "format": "uuid",
               "title": "Task Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Return entries older than this (paging)",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return entries older than this (paging)",
+              "title": "Before"
             }
           }
         ],

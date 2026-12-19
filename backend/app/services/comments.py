@@ -47,16 +47,27 @@ async def add_comment(
 
 
 async def list_comments(
-    session: AsyncSession, user: User, task_id: uuid.UUID
+    session: AsyncSession,
+    user: User,
+    task_id: uuid.UUID,
+    *,
+    limit: int = 50,
+    before: datetime | None = None,
 ) -> list[tuple[Comment, User | None]]:
+    """The newest `limit` comments older than `before`, returned oldest first: a page reads like
+    the conversation it is. For earlier ones, pass the oldest created_at you have as `before`."""
     await get_task_access(session, task_id, user)
-    rows = await session.execute(
+    query = (
         select(Comment, User)
         .outerjoin(User, User.id == Comment.author_id)
         .where(Comment.task_id == task_id)
-        .order_by(Comment.created_at, Comment.id)  # a conversation reads oldest first
+        .order_by(Comment.created_at.desc(), Comment.id.desc())
+        .limit(limit)
     )
-    return [tuple(row) for row in rows.all()]
+    if before is not None:
+        query = query.where(Comment.created_at < before)
+    rows = (await session.execute(query)).all()
+    return [tuple(row) for row in reversed(rows)]
 
 
 async def edit_comment(

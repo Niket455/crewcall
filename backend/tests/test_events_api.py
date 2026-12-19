@@ -232,6 +232,53 @@ async def test_my_tasks_carry_their_event_and_team(world: World, plan: Plan) -> 
     assert planner_task["my_role"] == "planner"
 
 
+async def mine(world: World, who, **params) -> list[dict]:
+    response = await world.client.get("/tasks/mine", params=params, headers=who.headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def set_status(world: World, task_id: str, status: str) -> None:
+    response = await world.client.patch(
+        f"/tasks/{task_id}", json={"status": status}, headers=world.member.headers
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_my_tasks_split_open_and_done(world: World, plan: Plan) -> None:
+    await set_status(world, plan.member_task_id, "done")
+    assert await mine(world, world.member) == []  # open only, by default
+    [done] = await mine(world, world.member, done=True)
+    assert done["id"] == plan.member_task_id and done["event_name"] == WEDDING["name"]
+
+    await set_status(world, plan.member_task_id, "in_progress")  # reopened: back to open
+    assert [t["id"] for t in await mine(world, world.member)] == [plan.member_task_id]
+    assert await mine(world, world.member, done=True) == []
+    assert await mine(world, world.outsider, done=True) == []
+
+
+async def test_my_done_tasks_page_newest_finished_first(world: World, plan: Plan) -> None:
+    ids = []
+    for title in ["First", "Second", "Third"]:
+        response = await world.client.post(
+            f"/events/{plan.event_id}/tasks",
+            json={"title": title, "assignee_id": world.member.id},
+            headers=world.planner.headers,
+        )
+        assert response.status_code == 201, response.text
+        ids.append(response.json()["id"])
+    for task_id in ids:  # finished in this order
+        await set_status(world, task_id, "done")
+
+    page = await mine(world, world.member, done=True, limit=2)
+    assert [t["title"] for t in page] == ["Third", "Second"]
+    rest = await mine(world, world.member, done=True, limit=2, before=page[-1]["completed_at"])
+    assert [t["title"] for t in rest] == ["First"]
+    assert await mine(world, world.member, done=True, before=rest[-1]["completed_at"]) == []
+    # The open list doesn't page: limit is for done tasks only.
+    assert [t["id"] for t in await mine(world, world.member, limit=1)] == [plan.member_task_id]
+
+
 # --- tasks: updating ----------------------------------------------------------------------------
 
 

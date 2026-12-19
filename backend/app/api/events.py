@@ -5,8 +5,10 @@ URLs nest only as deep as needed to create or list things (/teams/{id}/events,
 """
 
 import uuid
+from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from fastapi import status as http_status
 
 from app.api.deps import CurrentUser, SessionDep
@@ -150,9 +152,21 @@ async def list_event_tasks(
 
 # Declared before /tasks/{task_id} so "mine" isn't parsed as a task id.
 @router.get("/tasks/mine", response_model=list[MyTaskOut], tags=["tasks"])
-async def list_my_tasks(user: CurrentUser, session: SessionDep):
-    """'My Tasks': everything assigned to me, across all my teams, soonest due first."""
-    rows = await task_service.list_my_tasks(session, user)
+async def list_my_tasks(
+    user: CurrentUser,
+    session: SessionDep,
+    done: Annotated[
+        bool, Query(description="false: all open tasks; true: done ones, paged")
+    ] = False,
+    limit: Annotated[int, Query(ge=1, le=200, description="Done tasks only")] = 50,
+    before: Annotated[
+        datetime | None,
+        Query(description="Done tasks finished before this (paging: the oldest completed_at)"),
+    ] = None,
+):
+    """'My Tasks', across all my teams: open tasks soonest due first (all of them), or with
+    done=true my done tasks, most recently finished first, a page at a time."""
+    rows = await task_service.list_my_tasks(session, user, done=done, limit=limit, before=before)
     return [
         MyTaskOut(
             **TaskOut.model_validate(task).model_dump(exclude={"risk"}),

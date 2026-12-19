@@ -29,6 +29,28 @@ async def test_assignee_and_planners_can_comment(world: World, plan: Plan) -> No
     assert [c["body"] for c in thread.json()] == ["Stage vendor confirmed", "Great, thanks"]
 
 
+async def test_comments_page_newest_first_but_read_oldest_first(world: World, plan: Plan) -> None:
+    for body in ["one", "two", "three", "four", "five"]:
+        assert (await comment(world, world.member, plan.member_task_id, body)).status_code == 201
+    url = f"/tasks/{plan.member_task_id}/comments"
+
+    async def page(**params) -> list[dict]:
+        response = await world.client.get(url, params=params, headers=world.member.headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    newest = await page(limit=2)
+    assert [c["body"] for c in newest] == ["four", "five"]  # the latest two, in reading order
+    earlier = await page(limit=2, before=newest[0]["created_at"])
+    assert [c["body"] for c in earlier] == ["two", "three"]  # "four" itself is not repeated
+    first = await page(limit=2, before=earlier[0]["created_at"])
+    assert [c["body"] for c in first] == ["one"]
+    assert await page(limit=2, before=first[0]["created_at"]) == []
+    assert len(await page()) == 5  # default page is 50
+    bad = await world.client.get(url, params={"limit": 0}, headers=world.member.headers)
+    assert bad.status_code == 422
+
+
 async def test_comments_follow_task_visibility(world: World, plan: Plan) -> None:
     # A member can't read or write comments on someone else's task; outsiders on nothing.
     for who, task in [

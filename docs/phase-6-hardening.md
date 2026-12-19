@@ -1,7 +1,7 @@
 # Phase 6: hardening (design proposal)
 
-Status: **approved 2026-12-19 with every recommended pick (D1-D9).** Slice 1 (faster queries) is
-built; slices 2-6 to come. Designed on `main` at fb68f32.
+Status: **approved 2026-12-19 with every recommended pick (D1-D9).** Slices 1 (faster queries)
+and 2 (paging) are built; slices 3-6 to come. Designed on `main` at fb68f32.
 
 Phase 6 makes Crewcall hold up once real teams use it for months: queries that stay fast as data
 piles up, lists that page, logs you can follow one request through, errors that reach us instead
@@ -233,15 +233,18 @@ Split by what the screen needs:
 Web (`components/tasks/my-tasks.tsx`, `src/lib/my-tasks.ts`, `src/lib/queries/tasks.ts`):
 
 - `useMyTasks()` loads open tasks as today. A new `useMyDoneTasks()` (`useInfiniteQuery`) loads
-  only when the folded **Done** group is opened, with a big **Show more** button at the bottom.
-  The group heading loses its total count (we no longer know it without another query); it
-  becomes "Done" with what's loaded below. Helpers who never open Done never load it.
-- Status changes stay optimistic with Undo. The grouping function merges the open list and the
-  loaded done pages by id, so a task marked Done moves into the Done group at once and Undo moves
-  it back; after the server answers, both caches are invalidated. `useSetTaskStatus()` /
-  `patchTask` learn about the second cache key (`taskKeys.mineDone`).
-- Live updates: `staleKeys()` (`src/lib/live/refresh.ts`) adds `taskKeys.mineDone` wherever it
-  lists `taskKeys.mine`.
+  done tasks 50 at a time, with a big **Show more done tasks** button at the bottom of the folded
+  **Done** group. The heading counts what's loaded, with a "+" while there are more ("Done · 50+").
+  - *Changed while building:* the first done page loads **with the screen**, not when Done is
+    opened. Otherwise a task marked Done leaves every loaded list at the next refetch (~250 ms
+    later, through the live update), and Undo could no longer show its change at once. One more
+    request of at most 50 rows (0.45 ms for the busy helper) is the price.
+- Status changes stay optimistic with Undo. `mergeMyTasks` (`src/lib/my-tasks.ts`) joins the open
+  list and the loaded done pages by id, so a task marked Done moves into the Done group at once
+  and Undo moves it back. `patchTask` updates both caches (`taskKeys.mineOpen`,
+  `taskKeys.mineDone`); `taskKeys.mine` is their common prefix, so every existing
+  `invalidateQueries(taskKeys.mine)` and the live-update rules (`staleKeys()`) refresh both
+  without changes.
 - During the ~3 minutes between Vercel and Render deploying, an old web page talking to the new
   API would show no done tasks; nothing breaks. (Mobile isn't built, so there's no old app to keep
   compatible.)
@@ -252,7 +255,8 @@ Web (`components/tasks/my-tasks.tsx`, `src/lib/my-tasks.ts`, `src/lib/queries/ta
   than `before`**, still **oldest first inside the page**, so a page reads like a conversation and
   the current web keeps working during a deploy.
 - Web (task drawer, shared `TaskSheet`): `useInfiniteQuery`; a **Show earlier comments** button
-  at the top of the list when the last page was full. Adding, editing and deleting a comment
+  at the top of the list when the last page was full (`nextBefore` / `olderPagesFirst` in
+  `src/lib/paging.ts`). Adding, editing and deleting a comment
   invalidate the query as today (TanStack refetches the loaded pages).
 - Honest note: comments are fast today (2.4 ms for 300). This is about not sending a long thread
   to a phone and about having a limit at all, so it's cheap insurance, not a fix.
@@ -263,6 +267,22 @@ Backend: paging boundaries (exactly `limit`, `before` excludes the boundary row,
 open vs done split, a task that is reopened moves back, visibility unchanged (a removed member sees
 nothing; the existing permission tests must pass untouched), demo `ALLOWED` unchanged (reads only).
 Web: unit tests for the merge/grouping in `my-tasks.ts`, the drawer's "Show earlier" state.
+
+### 3.4 After slice 2 (built 2026-12-19)
+
+Measured on the same bench data (`scripts/bench/measure.py`):
+
+| `/tasks/mine` | Before (all tasks, slice 1) | Open tasks | Done, first 50 |
+|---|---:|---:|---:|
+| Busy helper (8,000 tasks, 147 open) | 39 ms, 8,000 rows | **1.1 ms**, 147 rows | **0.45 ms** |
+| Typical member (491 tasks, 25 open) | 3.9 ms, 491 rows | **0.5 ms**, 25 rows | **2.2 ms** |
+
+Comments: 2.7 ms for the newest 50 of 300 (was 2.4 ms for all 300; the gain is the payload).
+
+Tested: backend (open/done split, reopen moves back, done paging boundaries, comment pages in
+reading order, `limit=0` refused; 422 passed), web (paging helpers, merge, Show more, Show earlier
+comments; 177 passed), and in the browser as the demo helper: Done moves a task into "Done · 12"
+at once, Undo moves it back at once, the drawer loads comments with `?limit=50`.
 
 ---
 

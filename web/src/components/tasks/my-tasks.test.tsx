@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MyTask } from "@/lib/queries/tasks";
+import { MY_DONE_PAGE, type MyTask } from "@/lib/queries/tasks";
 import { renderWithQuery } from "@/test/render";
 import { makeTask } from "@/test/task-fixture";
 import { MyTasks } from "./my-tasks";
@@ -30,6 +30,19 @@ function myTask(over: Partial<MyTask>): MyTask {
   };
 }
 
+/** Answers GET /tasks/mine (open) and GET /tasks/mine?done=true (pages of done tasks). */
+function api(open: MyTask[], donePages: MyTask[][] = [[]]) {
+  fetchMock.mockImplementation(async (request: Request) => {
+    const url = new URL(request.url, "http://x");
+    if (url.searchParams.get("done") !== "true") return json(open);
+    const before = url.searchParams.get("before");
+    const page = before
+      ? donePages.findIndex((p, i) => i > 0 && donePages[i - 1].at(-1)?.completed_at === before)
+      : 0;
+    return json(donePages[page] ?? []);
+  });
+}
+
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fetchMock = vi.fn();
@@ -39,8 +52,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("MyTasks", () => {
   it("groups my tasks across events: Late first, Done folded away", async () => {
-    fetchMock.mockResolvedValue(
-      json([
+    api(
+      [
         myTask({ id: "late", title: "Collect the garlands", due_at: hours(-1), risk: "overdue" }),
         myTask({
           id: "later",
@@ -49,8 +62,8 @@ describe("MyTasks", () => {
           event_name: "Iyer Reception",
           function_name: null,
         }),
-        myTask({ id: "done", title: "Book the van", status: "done" }),
-      ]),
+      ],
+      [[myTask({ id: "done", title: "Book the van", status: "done" })]],
     );
     renderWithQuery(<MyTasks userId="u-me" />);
 
@@ -72,8 +85,34 @@ describe("MyTasks", () => {
   });
 
   it("says so plainly when there's nothing to do", async () => {
-    fetchMock.mockResolvedValue(json([]));
+    api([]);
     renderWithQuery(<MyTasks userId="u-me" />);
     expect(await screen.findByText("Nothing given to you right now.")).toBeInTheDocument();
+  });
+
+  it("with only done tasks left, says there's nothing to do and keeps Done", async () => {
+    api([], [[myTask({ id: "d1", title: "Book the van", status: "done" })]]);
+    renderWithQuery(<MyTasks userId="u-me" />);
+    expect(await screen.findByText("Nothing to do right now.")).toBeInTheDocument();
+    expect(screen.getByText("Done · 1")).toBeInTheDocument();
+  });
+
+  it("loads older done tasks with Show more", async () => {
+    const finished = (n: number) =>
+      myTask({
+        id: `d${n}`,
+        title: `Done task ${n}`,
+        status: "done",
+        completed_at: new Date(Date.UTC(2026, 11, 1, 0, 0, 1000 - n)).toISOString(),
+      });
+    const first = Array.from({ length: MY_DONE_PAGE }, (_, i) => finished(i));
+    api([], [first, [finished(MY_DONE_PAGE)]]);
+    renderWithQuery(<MyTasks userId="u-me" />);
+
+    await userEvent.click(await screen.findByText(`Done · ${MY_DONE_PAGE}+`));
+    await userEvent.click(screen.getByRole("button", { name: "Show more done tasks" }));
+    expect(await screen.findByText(`Done task ${MY_DONE_PAGE}`)).toBeVisible();
+    expect(screen.getByText(`Done · ${MY_DONE_PAGE + 1}`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more done tasks" })).not.toBeInTheDocument();
   });
 });

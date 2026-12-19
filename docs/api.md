@@ -59,7 +59,7 @@ optionally, to one of its functions.
 | `POST/GET /events/{id}/functions` | Add (planner) / list functions, in time order |
 | `PATCH/DELETE /functions/{id}` | Edit / delete a function (planner) |
 | `POST/GET /events/{id}/tasks` | Add (planner) / list tasks; filter by `function_id`, `status`, `assignee_id`, `risk` |
-| `GET /tasks/mine` | My tasks across all my teams, each with its event name and timezone, team, function name and my role there |
+| `GET /tasks/mine` | My open tasks across all my teams (all of them, soonest due first), each with its event name and timezone, team, function name and my role there. `done=true`: my done tasks instead, most recently finished first, paged with `limit` (default 50, max 200) and `before` (the last `completed_at` of the previous page) |
 | `GET/PATCH/DELETE /tasks/{id}` | Read / edit (members: status only) / delete (planner) |
 | `GET /teams/{id}/dashboard` | Planners: per unfinished event, counts of late / at risk / stuck / not given out and done of total (also per function), plus the 20 most urgent tasks ("Needs you now") |
 
@@ -69,6 +69,8 @@ Task status: `todo`, `in_progress`, `blocked`, `done`. Priority: `low`, `medium`
 
 - **Comments** (`/tasks/{id}/comments`, `/comments/{id}`): anyone who can see a task can read and
   add comments. Authors edit their own (shown with `edited_at`); authors or planners delete.
+  The list returns the newest `limit` comments (default 50, max 200) older than `before`, oldest
+  first inside the page; for earlier ones pass the first comment's `created_at` as `before`.
 - **Activity log** (`/teams/{id}/activity`, `/events/{id}/activity`, `/tasks/{id}/activity`):
   append-only history of who did what, newest first, paged with `limit` (max 200) and `before`
   (a `created_at` from the previous page).

@@ -45,8 +45,12 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
   time**, with **Done** folded away. "Today" is the event's day, in the event's timezone.
 - Same cards as the board (event name added, "Who" left out), same Undo, and a drawer with
   status, details, comments and history. Planners get a link to edit the task in its event.
-- `/tasks/mine` returns the event, team and function names with each task, so this screen is one
-  request. A status change updates My Tasks and the event board together.
+- `/tasks/mine` returns the event, team and function names with each task. The screen asks twice:
+  all open tasks, and the latest 50 done ones (**Show more done tasks** loads older pages; the
+  heading says "Done · 50+" while there are more). A status change updates My Tasks and the event
+  board together; Undo is instant because the first done page is always loaded.
+- In the task drawer, a long conversation shows its latest 50 comments, with **Show earlier
+  comments** above them.
 
 **How sign-in works**
 

@@ -3,11 +3,18 @@
  * (GET /events/{id}/tasks, ~120 for a big wedding) and filters in the browser, so switching
  * filters is instant and every screen shares one cached list.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/unwrap";
 import { usePollInterval } from "@/lib/live/status";
+import { nextBefore } from "@/lib/paging";
 import { dashboardKeys } from "@/lib/queries/dashboard";
 
 export type Task = Schemas["TaskOut"];
@@ -23,7 +30,10 @@ export type ActivityEntry = Schemas["ActivityOut"];
 export const taskKeys = {
   // Under ["events", id] on purpose: invalidating an event (e.g. a new timezone) refreshes its tasks.
   eventTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
+  /** Both halves of My Tasks: invalidate this to refresh them together. */
   mine: ["tasks", "mine"] as const,
+  mineOpen: ["tasks", "mine", "open"] as const,
+  mineDone: ["tasks", "mine", "done"] as const,
   comments: (taskId: string) => ["tasks", taskId, "comments"] as const,
   activity: (taskId: string) => ["tasks", taskId, "activity"] as const,
 };
@@ -39,21 +49,61 @@ export function useEventTasks(eventId: string) {
   });
 }
 
-/** Everything given to me, across teams. */
+export const MY_DONE_PAGE = 50;
+export const COMMENTS_PAGE = 50;
+
+/** Everything given to me that isn't done yet, across teams (all of it: it's the work in hand). */
 export function useMyTasks(enabled = true) {
   return useQuery({
-    queryKey: taskKeys.mine,
+    queryKey: taskKeys.mineOpen,
     queryFn: () => unwrap(api.GET("/tasks/mine")),
     refetchInterval: usePollInterval(),
     enabled,
   });
 }
 
+/**
+ * My done tasks, most recently finished first, a page at a time ("Show more"). The first page
+ * loads with the screen, not when Done is opened: a task marked Done then still sits in a loaded
+ * list, so Undo can put it back at once.
+ */
+export function useMyDoneTasks(enabled = true) {
+  return useInfiniteQuery({
+    queryKey: taskKeys.mineDone,
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET("/tasks/mine", {
+          params: {
+            query: { done: true, limit: MY_DONE_PAGE, ...(pageParam && { before: pageParam }) },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => nextBefore(last, MY_DONE_PAGE, (t) => t.completed_at),
+    refetchInterval: usePollInterval(),
+    enabled,
+  });
+}
+
+/**
+ * A task's comments, the newest page first; "Show earlier comments" loads the page before.
+ * Each page is oldest first, so `olderPagesFirst(data.pages)` reads as one conversation.
+ */
 export function useComments(taskId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: taskKeys.comments(taskId),
-    queryFn: () =>
-      unwrap(api.GET("/tasks/{task_id}/comments", { params: { path: { task_id: taskId } } })),
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET("/tasks/{task_id}/comments", {
+          params: {
+            path: { task_id: taskId },
+            query: { limit: COMMENTS_PAGE, ...(pageParam && { before: pageParam }) },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    // A page is oldest first, so its first comment is the oldest one loaded.
+    getNextPageParam: (page) => nextBefore(page, COMMENTS_PAGE, (c) => c.created_at, "first"),
   });
 }
 
@@ -71,8 +121,10 @@ export function useTaskActivity(taskId: string, enabled = true) {
 type QueryClient = ReturnType<typeof useQueryClient>;
 
 /**
- * Change one task in every cached list that holds it: its event's board and My Tasks. My Tasks
- * rows keep their extra fields (event name, team, ...); only the task's own fields change.
+ * Change one task in every cached list that holds it: its event's board and both halves of My
+ * Tasks. My Tasks rows keep their extra fields (event name, team, ...); only the task's own
+ * fields change. A task that becomes done stays in the open list (and vice versa) until the next
+ * refetch moves it; `mergeMyTasks` shows each task once, in the group its status says.
  */
 function patchTask(
   queryClient: QueryClient,
@@ -83,8 +135,11 @@ function patchTask(
   queryClient.setQueryData<Task[]>(taskKeys.eventTasks(eventId), (list) =>
     list?.map((t) => (t.id === id ? { ...t, ...change(t) } : t)),
   );
-  queryClient.setQueryData<MyTask[]>(taskKeys.mine, (list) =>
-    list?.map((t) => (t.id === id ? { ...t, ...change(t) } : t)),
+  const update = (t: MyTask) => (t.id === id ? { ...t, ...change(t) } : t);
+  queryClient.setQueryData<MyTask[]>(taskKeys.mineOpen, (list) => list?.map(update));
+  queryClient.setQueryData<InfiniteData<MyTask[]>>(
+    taskKeys.mineDone,
+    (data) => data && { ...data, pages: data.pages.map((page) => page.map(update)) },
   );
 }
 
@@ -131,7 +186,7 @@ export function useSetTaskStatus() {
     mutationFn: ({ id, status }: { id: string; eventId: string; status: TaskStatus }) =>
       unwrap(api.PATCH("/tasks/{task_id}", { params: { path: { task_id: id } }, body: { status } })),
     onMutate: async ({ id, eventId, status }) => {
-      const keys = [taskKeys.eventTasks(eventId), taskKeys.mine];
+      const keys = [taskKeys.eventTasks(eventId), taskKeys.mineOpen, taskKeys.mineDone];
       await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
       const before = keys.map((key) => [key, queryClient.getQueryData(key)] as const);
       // A done task is never late or at risk; other changes wait for the API's answer.

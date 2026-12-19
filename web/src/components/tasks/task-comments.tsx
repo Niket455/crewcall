@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useIsDemo } from "@/lib/auth/auth-provider";
 import { whenLabel } from "@/lib/event-time";
+import { olderPagesFirst } from "@/lib/paging";
 import {
   type TaskComment,
   useAddComment,
@@ -28,9 +29,13 @@ type Props = {
   timeZone: string;
 };
 
-/** The task's conversation: "Florist says 4 pm, not 3", "Need the van keys". Oldest first. */
+/**
+ * The task's conversation: "Florist says 4 pm, not 3", "Need the van keys". Oldest first; a long
+ * one loads its latest 50, with "Show earlier comments" above them.
+ */
 export function TaskComments({ taskId, team, userId, timeZone }: Props) {
   const comments = useComments(taskId);
+  const list = comments.data ? olderPagesFirst(comments.data.pages) : undefined;
   const isDemo = useIsDemo();
   const error = blockingError(comments);
   const add = useAddComment(taskId);
@@ -50,12 +55,22 @@ export function TaskComments({ taskId, team, userId, timeZone }: Props) {
       </h3>
       {comments.isPending && <p className="text-muted-foreground">Loading…</p>}
       {error !== null && <p role="alert">{errorText(error)}</p>}
-      {comments.data?.length === 0 && (
+      {list?.length === 0 && (
         <p className="text-muted-foreground">No comments yet. Ask a question or leave a note.</p>
       )}
-      {comments.data && comments.data.length > 0 && (
+      {comments.hasNextPage && (
+        <Button
+          variant="outline"
+          disabled={comments.isFetchingNextPage}
+          onClick={() => comments.fetchNextPage()}
+          className="sm:w-fit"
+        >
+          {comments.isFetchingNextPage ? "Loading…" : "Show earlier comments"}
+        </Button>
+      )}
+      {list && list.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {comments.data.map((c) => (
+          {list.map((c) => (
             <CommentItem
               key={c.id}
               comment={c}
