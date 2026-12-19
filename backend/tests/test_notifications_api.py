@@ -120,3 +120,32 @@ async def test_demoted_planner_no_longer_sees_overdue_for_others_tasks(
     )
     assert response.status_code == 200
     assert await unread(world, world.planner) == 0
+
+
+async def test_planning_another_team_does_not_keep_overdue_for_this_one(
+    world: World, plan: Plan, db_session: AsyncSession
+) -> None:
+    """Visibility is per team: planner rights in one team don't show another team's alerts."""
+    c = world.client
+    ws = await c.post("/workspaces", json={"name": "Own Co"}, headers=world.planner.headers)
+    team = await c.post(
+        f"/workspaces/{ws.json()['id']}/teams",
+        json={"name": "Lights"},
+        headers=world.planner.headers,
+    )
+    assert team.status_code == 201, team.text  # now a planner (owner) of Lights too
+
+    await run_scan(db_session, DUE + H)
+    assert await unread(world, world.planner) == 1  # the member's late task in Decor
+    response = await c.patch(
+        world.member_url("planner"), json={"role": "member"}, headers=world.owner.headers
+    )
+    assert response.status_code == 200
+    assert await unread(world, world.planner) == 0
+    assert (await get(world, world.planner)).json() == []
+
+
+async def test_no_teams_means_no_alerts(world: World, plan: Plan, db_session: AsyncSession) -> None:
+    await run_scan(db_session, DUE + H)
+    assert (await get(world, world.outsider)).json() == []
+    assert await unread(world, world.outsider) == 0

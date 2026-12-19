@@ -42,6 +42,7 @@ from app.db import Base, get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.security import create_access_token  # noqa: E402
+from app.services.scan import OldAlerts  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -96,6 +97,12 @@ def fresh_rate_limits() -> None:
     """The counts live in memory, so without this one test's logins would block the next one's."""
     for limiter in rate_limit.ALL_LIMITERS:
         limiter.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_alert_clean_up() -> None:
+    """The scan's "last cleaned" time lives in memory too; each test starts as after a restart."""
+    OldAlerts.last_run = None
 
 
 @dataclass

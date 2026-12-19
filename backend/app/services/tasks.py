@@ -22,7 +22,7 @@ from app.models import (
 from app.risk import Risk, risk_condition
 from app.schemas.events import TaskCreate
 from app.services import activity, announce
-from app.services.access import EventAccess, get_event_access, get_task_access
+from app.services.access import EventAccess, get_event_access, get_my_teams, get_task_access
 from app.timeutil import to_utc
 
 NOT_NULLABLE = {"title", "priority", "status"}
@@ -127,22 +127,23 @@ MyTaskRow = tuple[Task, Event, Team, str | None, TeamRole]
 
 async def list_my_tasks(session: AsyncSession, user: User) -> list[MyTaskRow]:
     """Tasks assigned to the caller, across every team they are still an approved member of,
-    each with its event, team, function name and the caller's role there. One query."""
+    each with its event, team, function name and the caller's role there. My teams first (see
+    `MyTeams`), then one query."""
+    teams = await get_my_teams(session, user)
+    if not teams.roles:
+        return []
     query = (
-        select(Task, Event, Team, Function.name, TeamMember.role)
+        select(Task, Event, Team, Function.name)
         .join(Event, Event.id == Task.event_id)
         .join(Team, Team.id == Event.team_id)
-        .join(
-            TeamMember,
-            (TeamMember.team_id == Event.team_id)
-            & (TeamMember.user_id == user.id)
-            & (TeamMember.status == MemberStatus.APPROVED),
-        )
         .outerjoin(Function, Function.id == Task.function_id)
-        .where(Task.assignee_id == user.id)
+        .where(Task.assignee_id == user.id, Event.team_id.in_(teams.ids))
         .order_by(Task.due_at.asc().nulls_last(), Task.created_at)
     )
-    return [tuple(row) for row in await session.execute(query)]
+    return [
+        (task, event, team, function_name, teams.roles[team.id])
+        for task, event, team, function_name in await session.execute(query)
+    ]
 
 
 async def get_task(session: AsyncSession, user: User, task_id: uuid.UUID) -> Task:

@@ -105,7 +105,9 @@ backend/          FastAPI app
   requirements-dev.txt   runtime + test/lint tools
   pyproject.toml         ruff + pytest config
   scripts/        export_openapi.py: writes web/openapi.json (CI checks it is current);
-                  ai_smoke.py: one real Gemini call, by hand
+                  ai_smoke.py: one real Gemini call, by hand;
+                  bench/: a big fake data set and EXPLAIN ANALYZE of the heavy queries
+                  (scratch *_bench database only; see the top of seed.sql)
 web/              Next.js app
   src/app/        pages, plus /session/* route handlers (login, demo, register, refresh,
                   logout)

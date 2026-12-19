@@ -70,6 +70,21 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "due_at",
             postgresql_where=text("status <> 'done' AND due_at IS NOT NULL"),
         ),
+        # "My tasks": a person's open tasks by deadline, and their done tasks newest first (one
+        # page at a time). Partial, so each holds only the rows its list asks for.
+        Index(
+            "ix_tasks_open_assignee",
+            "assignee_id",
+            "due_at",
+            postgresql_where=text("status <> 'done'"),
+        ),
+        Index(
+            "ix_tasks_done_assignee",
+            "assignee_id",
+            text("completed_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("status = 'done'"),
+        ),
     )
 
     event_id: Mapped[uuid.UUID] = mapped_column(

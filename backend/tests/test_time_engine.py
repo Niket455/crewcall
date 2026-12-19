@@ -4,7 +4,7 @@ The scan takes `now` as a parameter, so these tests call `run_scan` with fixed m
 the `plan` fixture's member task: due 2027-02-14 15:00 in Jaipur = 09:30 UTC, 180 min estimate.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine, select, text
@@ -13,12 +13,13 @@ from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 from app.models import Notification
-from app.services.scan import SCAN_LOCK_ID, run_scan
+from app.services.scan import KEEP_ALERTS, SCAN_LOCK_ID, OldAlerts, run_scan
 from tests.conftest import Plan, World, utc
 
 DUE = utc("2027-02-14T09:30:00Z")
 H = timedelta(hours=1)
 M = timedelta(minutes=1)
+DAY = timedelta(days=1)
 
 
 async def scan(db_session: AsyncSession, now: datetime) -> dict[str, int]:
@@ -54,6 +55,8 @@ async def patch_task(world: World, task_id: str, **changes) -> None:
         (-M, ["due_2h"]),
         (0 * H, ["overdue"]),  # at the deadline it is overdue
         (3 * H, ["overdue"]),
+        (7 * DAY - M, ["overdue"]),  # a missed scan is still caught up for a week
+        (7 * DAY, []),  # then never again: forgotten tasks aren't re-checked every minute
     ],
 )
 async def test_reminder_windows(
@@ -201,10 +204,12 @@ async def test_internal_scan_needs_the_secret(world: World) -> None:
 
 
 async def test_internal_scan_runs_with_the_secret(world: World, plan: Plan) -> None:
-    # A task that is overdue in real time, so the endpoint's real clock finds it.
+    # A task that is overdue in real time (inside the 7-day catch-up window), so the endpoint's
+    # real clock finds it.
+    due = (datetime.now(UTC) - H).isoformat()
     response = await world.client.post(
         f"/events/{plan.event_id}/tasks",
-        json={"title": "Old task", "assignee_id": world.member.id, "due_at": "2020-01-01T10:00"},
+        json={"title": "Late task", "assignee_id": world.member.id, "due_at": due},
         headers=world.planner.headers,
     )
     assert response.status_code == 201
@@ -215,3 +220,50 @@ async def test_internal_scan_runs_with_the_secret(world: World, plan: Plan) -> N
     body = response.json()
     assert body["skipped"] is False and body["created"]["overdue"] == 3
     assert body["took_ms"] >= 0
+
+
+# --- clean-up of old alerts ---------------------------------------------------------------------
+
+
+async def made_at(db_session: AsyncSession, at: datetime, user_id: str | None = None) -> None:
+    """Set when alerts were made (rows get the real clock; these tests run in 2027)."""
+    await db_session.execute(
+        text(
+            "UPDATE notifications SET created_at = :at"
+            " WHERE CAST(:user_id AS uuid) IS NULL OR user_id = CAST(:user_id AS uuid)"
+        ),
+        {"at": at, "user_id": user_id},
+    )
+
+
+async def count_for(db_session: AsyncSession, user_id: str) -> int:
+    return await db_session.scalar(
+        text("SELECT count(*) FROM notifications WHERE user_id = :user_id"), {"user_id": user_id}
+    )
+
+
+async def test_old_alerts_are_deleted_once_an_hour(
+    world: World, plan: Plan, db_session: AsyncSession
+) -> None:
+    await scan(db_session, DUE)  # overdue: member (assignee), planner, owner
+    await made_at(db_session, DUE)
+    old = DUE - KEEP_ALERTS - DAY
+    await made_at(db_session, old, world.member.id)
+
+    # Scans after the task's windows have closed, so nothing is made again once deleted.
+    later = DUE + 8 * DAY
+    await scan(db_session, later)
+    assert await count_for(db_session, world.member.id) == 0
+    assert await count_for(db_session, world.planner.id) == 1  # recent: kept
+
+    await made_at(db_session, old, world.planner.id)
+    await scan(db_session, later + 59 * M)  # within the hour: no second clean-up
+    assert await count_for(db_session, world.planner.id) == 1
+    await scan(db_session, later + H)
+    assert await count_for(db_session, world.planner.id) == 0
+    assert await count_for(db_session, world.owner.id) == 1
+
+
+async def test_clean_up_runs_on_the_first_scan_after_a_restart() -> None:
+    assert OldAlerts.last_run is None  # reset per test by conftest
+    assert OldAlerts.due(DUE)

@@ -138,6 +138,38 @@ async def get_team_access(
     return access
 
 
+@dataclass(frozen=True)
+class MyTeams:
+    """The caller's approved memberships: team id -> role.
+
+    For queries across all of a person's teams ("my tasks", "my alerts"): read these first (one
+    tiny query), then pass the ids into the real query as plain values. Written as a join instead,
+    Postgres guesses a team's size from the average (events per team), and for a big team picked
+    plans that walked every one of its tasks: 441 ms instead of 3-5 ms in the Phase 6
+    measurements (docs/phase-6-hardening.md, 2.3 b). With literal ids it uses its per-value
+    statistics and starts from the person's own rows.
+    """
+
+    roles: dict[uuid.UUID, TeamRole]
+
+    @property
+    def ids(self) -> list[uuid.UUID]:
+        return list(self.roles)
+
+    @property
+    def planning(self) -> list[uuid.UUID]:
+        return [team_id for team_id, role in self.roles.items() if role == TeamRole.PLANNER]
+
+
+async def get_my_teams(session: AsyncSession, user: User) -> MyTeams:
+    rows = await session.execute(
+        select(TeamMember.team_id, TeamMember.role).where(
+            TeamMember.user_id == user.id, TeamMember.status == MemberStatus.APPROVED
+        )
+    )
+    return MyTeams(roles={team_id: role for team_id, role in rows})
+
+
 async def get_visible_workspace(
     session: AsyncSession, workspace_id: uuid.UUID, user: User
 ) -> Workspace:

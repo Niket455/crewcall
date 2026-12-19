@@ -65,8 +65,9 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 ## Phases
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
-first live eval run with a real Gemini key; then task from a sentence and the daily briefing. Then 6 hardening (pagination, indexes, structured logs, error tracking),
-8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
+first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
+(slice 1 of 6 built: faster queries; then paging, logs, error tracking, Playwright, drag-and-drop).
+Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
 - Phase 1 (core backend):
@@ -79,7 +80,8 @@ first live eval run with a real Gemini key; then task from a sentence and the da
     = `kind:task:user:due_at`, `read_at`). `app/services/scan.py` `run_scan(session, now)`: one
     INSERT ... SELECT ... ON CONFLICT DO NOTHING per kind, guarded by an advisory xact lock.
   - Windows: 24h when due-24h <= now < due-2h; 2h when due-2h <= now < due; overdue when
-    now >= due. Reminders go to the assignee; overdue also to approved planners (incl. owner). Unassigned tasks: none.
+    due <= now < due+7d (catch-up window, Phase 6: without it forgotten tasks were re-checked
+    every minute forever). Reminders go to the assignee; overdue also to approved planners (incl. owner). Unassigned tasks: none.
   - `POST /internal/scan` needs `X-Internal-Secret` = `INTERNAL_SECRET` (prod refuses dev value).
     Supabase setup: `infra/supabase/cron.sql` (pg_cron + pg_net + Vault).
   - At-risk in `app/risk.py` (Python `task_risk` + SQL `risk_condition`, tested to agree);
@@ -87,6 +89,8 @@ first live eval run with a real Gemini key; then task from a sentence and the da
   - Notifications visible only while the user can still see the task (approved member AND
     planner or assignee). Endpoints: list, unread-count, `{id}/read`, read-all.
   - Agreed exception: scan inserts and mark-read write no activity_log entry.
+  - Alerts older than 60 days are deleted by `run_scan` (`OldAlerts`, at most once an hour,
+    5000 per batch, before the inserts; in memory, so a restart just cleans once more).
 - Phase 3 (web app):
   - Next.js App Router + TS in `web/`, TanStack Query, Tailwind + shadcn/ui, types generated from
     `web/openapi.json` (openapi-typescript; backend CI checks the file is current).
@@ -278,6 +282,19 @@ first live eval run with a real Gemini key; then task from a sentence and the da
     `docs/evals/plan_draft_v<N>.md`; `--record` writes the answer into the case file.
     `tests/test_ai_evals.py` replays recordings (valid, no worse, applies with local times);
     `tests/test_ai_eval_scorers.py`. A new prompt version ships with its live report.
+
+- Phase 6 (hardening; design, numbers and decisions in `docs/phase-6-hardening.md`):
+  - Slice 1, faster queries (built). Measured on a scratch `*_bench` database with
+    `backend/scripts/bench/` (`seed.sql` ~280k tasks, `measure.py` = EXPLAIN ANALYZE of the real
+    service SQL); both refuse any other database. Never add an index by guess: measure there.
+  - "My teams first": queries across all of a person's teams read `access.get_my_teams()` (team
+    id -> role) and pass the ids as values (`Event.team_id.in_(...)`), never a
+    `team_members -> events` join: Postgres guesses team size from the average and walked a big
+    team's every task. Used by `/tasks/mine`, unread count, alerts list and mark-read.
+  - The alerts list starts from the person's own rows (`MATERIALIZED` CTE), then checks
+    visibility. Partial indexes: `ix_tasks_open_assignee`, `ix_tasks_done_assignee`,
+    `ix_notifications_unread_user`. No indexes on `activity_log.actor_id` / `comments.author_id`
+    on purpose: they only help deleting users, which nothing does; add them with that feature.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

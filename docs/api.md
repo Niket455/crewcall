@@ -90,13 +90,15 @@ the notifications that are due:
 |---|---|---|
 | `due_24h` | from 24h to 2h before the deadline | assignee |
 | `due_2h` | in the last 2h before the deadline | assignee |
-| `overdue` | from the deadline on | assignee + the team's planners and owner |
+| `overdue` | from the deadline, for 7 days | assignee + the team's planners and owner |
 
 - **Exactly once:** each notification has a unique `dedupe_key`
   (`kind:task:user:deadline`), and the scan inserts with `ON CONFLICT DO NOTHING`. Moving a
   deadline or reassigning a task starts fresh reminders; reopening a done task does not repeat old ones.
 - **Windows, not exact minutes:** a missed scan is caught up by the next one. A task added 1 hour
-  before its deadline gets only the 2h reminder.
+  before its deadline gets only the 2h reminder. Overdue is caught up for 7 days; after that a
+  forgotten open task is no longer checked every minute (the board still shows it as Late).
+- **Old alerts are deleted** after 60 days, at most once an hour, by the scan itself.
 - Done and unassigned tasks, and tasks with no deadline, get no reminders.
 - The scan is protected by the `X-Internal-Secret` header (`INTERNAL_SECRET` env var). In
   production Supabase's pg_cron calls it every minute (`infra/supabase/cron.sql`). Locally,
@@ -188,7 +190,7 @@ service -> announce.*() -> publish() -> Postgres NOTIFY (on commit) -> listener 
 | Approval, role change, removal, rename | `team` | The whole team and the person affected |
 | Join request made, cancelled, declined; new join code | `team` | Planners (and the person asking) |
 | Team or workspace deleted, workspace renamed | `team` | Everyone on its teams, and people waiting to join |
-| Reminder created, or read on another device | `notification` | That person only |
+| Reminder created, read on another device, or deleted as old | `notification` | That person only |
 | Background job queued, started, retried or finished | `job` | The person who asked only |
 | AI draft added to the plan | `event`, then one `task` (no `task_id`) | The whole team; the tasks (all unassigned) planners only |
 
