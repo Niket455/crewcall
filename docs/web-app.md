@@ -32,6 +32,12 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 - Desktop: four columns, To do / Doing / Stuck / Done. Phone: one list with big status chips
   ("Not done · 4"). Filters for part of the event and (planners) person; filtering happens in the
   browser on one cached list, so it's instant.
+- Desktop only: cards can be **dragged** to another column (dnd-kit, `components/tasks/
+  board-columns.tsx`). A drop is the same change as the buttons (same permissions, Undo toast);
+  dropping back on its own column or outside does nothing; Escape cancels. Mouse drags start
+  after 8 px (so clicks still click), touch after holding 250 ms (so swipes still scroll). No
+  keyboard dragging: the buttons and the drawer already do every move from the keyboard. No
+  order inside a column. Phones keep the buttons.
 - Each card has one big next-step button (Start / Done / Start again) and shows "Late" or
   "At risk" as a word plus colour. Status changes show at once and come with an **Undo** toast,
   not an "Are you sure?" dialog.

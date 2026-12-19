@@ -66,9 +66,9 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 ## Phases
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
 slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
-first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is in progress
-(slices 1-5 of 6 built: faster queries, paging, request ids + JSON logs, error tracking,
-Playwright smoke test; then drag-and-drop).
+first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is built
+(all 6 slices: faster queries, paging, request ids + JSON logs, error tracking,
+Playwright smoke test, board drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -288,7 +288,7 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     `tests/test_ai_evals.py` replays recordings (valid, no worse, applies with local times);
     `tests/test_ai_eval_scorers.py`. A new prompt version ships with its live report.
 
-- Phase 6 (hardening; design, numbers and decisions in `docs/phase-6-hardening.md`):
+- Phase 6 (hardening, built; design, numbers and decisions in `docs/phase-6-hardening.md`):
   - Slice 1, faster queries (built). Measured on a scratch `*_bench` database with
     `backend/scripts/bench/` (`seed.sql` ~280k tasks, `measure.py` = EXPLAIN ANALYZE of the real
     service SQL); both refuse any other database. Never add an index by guess: measure there.
@@ -350,6 +350,15 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     restart the API on 429s. Local run: docs/development.md "Browser tests" (own database
     `crewcall_e2e`, API :8001, web :3100). Renaming a button or label that a test uses means
     editing the test in the same change.
+  - Slice 6, board drag-and-drop (built; design 7.1). `@dnd-kit/core` 6 in
+    `components/tasks/board-columns.tsx`, used by `task-board.tsx` only when wide (>= 1024 px).
+    Columns are droppables (id = status), cards draggable only if `canChangeStatus`; a drop calls
+    the same `change()` as the buttons; `dropStatus(task, overId)` in `src/lib/task-board.ts`
+    decides (null = nothing). Mouse sensor (8 px) + touch sensor (250 ms hold), no keyboard
+    sensor and no `attributes` spread (buttons and drawer cover the keyboard), `autoScroll`
+    off (columns are full height; on, a tall card near the screen's bottom scrolled the page and
+    the overlay drifted), overlay `bg-card` (the card's hover style is see-through). E2E test
+    "a planner drags a card..." runs on `desktop` only.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { makeTask } from "@/test/task-fixture";
-import { changedFields, filterTasks, groupByStatus, localDueValue, matchesStatus } from "./task-board";
+import {
+  changedFields,
+  dropStatus,
+  filterTasks,
+  groupByStatus,
+  localDueValue,
+  matchesStatus,
+} from "./task-board";
 
 const tasks = [
   makeTask({ id: "a", function_id: "f-sangeet", assignee_id: "u-ravi", status: "todo" }),
@@ -37,6 +44,25 @@ describe("status grouping", () => {
     expect(ids(groups.in_progress)).toEqual(["b"]);
     expect(groups.blocked).toEqual([]);
     expect(ids(groups.done)).toEqual(["c"]);
+  });
+});
+
+describe("dropStatus (dragging a card on the wide board)", () => {
+  const todo = makeTask({ status: "todo" });
+
+  it("a drop on another column is a change to that status, Stuck and Done included", () => {
+    expect(dropStatus(todo, "in_progress")).toBe("in_progress");
+    expect(dropStatus(todo, "blocked")).toBe("blocked");
+    expect(dropStatus(todo, "done")).toBe("done");
+    expect(dropStatus(makeTask({ status: "done" }), "todo")).toBe("todo");
+  });
+
+  it("a drop back on its own column, outside the columns or on anything else does nothing", () => {
+    expect(dropStatus(todo, "todo")).toBeNull();
+    expect(dropStatus(todo, null)).toBeNull();
+    expect(dropStatus(todo, undefined)).toBeNull();
+    expect(dropStatus(todo, "some-task-id")).toBeNull();
+    expect(dropStatus(todo, "open")).toBeNull(); // the phone list's filter, not a status
   });
 });
 

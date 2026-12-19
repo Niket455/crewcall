@@ -12,7 +12,7 @@ import {
 } from "./support";
 
 /**
- * Five paths real people walk every day. Few on purpose: each one checks a whole screen end to
+ * Six paths real people walk every day. Few on purpose: each one checks a whole screen end to
  * end (web build -> /api proxy -> FastAPI -> Postgres, and back over the WebSocket), and every
  * extra test is one more chance of a flaky deploy gate. Details live in the unit tests.
  */
@@ -116,6 +116,40 @@ test("a helper sees a planner's change without reloading", async ({ browser, req
 
   await helper.context().close();
   await planner.context().close();
+});
+
+test("a planner drags a card to another column on the wide board", async ({ page, request }) => {
+  test.skip(test.info().project.name !== "desktop", "phones keep the buttons; no drag there");
+  const w = await wedding(request);
+  const title = uniqueTitle("Hang the marigold strings");
+  await addTaskForMohan(request, w, title, 72);
+
+  await signIn(page, ARJUN);
+  await page.goto(`/events/${w.eventId}?view=tasks`);
+  // Only Mohan's whole-event tasks, so the card and both columns fit on the screen.
+  await page.getByLabel("Part of the event").selectOption({ label: "Whole event" });
+  await page.getByLabel("Person").selectOption({ label: MOHAN.name });
+
+  const column = (name: string) => page.getByRole("region", { name, exact: true });
+  const card = taskCard(page, title);
+  await expect(column("To do").getByRole("button", { name: title })).toBeVisible();
+
+  // A real mouse drag: press, move in steps (dnd-kit starts after 8 px), release over Doing.
+  // Columns are as tall as the board, so straight across at the card's height is in Doing.
+  await card.scrollIntoViewIfNeeded();
+  const from = (await card.boundingBox())!;
+  const to = (await column("Doing").boundingBox())!;
+  const y = from.y + 20;
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, y, { steps: 15 });
+  await page.mouse.up();
+
+  await expect(column("Doing").getByRole("button", { name: title })).toBeVisible();
+  // The same change as the buttons (Undo is tested there): its toast, and it's saved.
+  await expect(page.getByText(`“${title}” is now Doing`)).toBeVisible();
+  await page.reload();
+  await expect(column("Doing").getByRole("button", { name: title })).toBeVisible();
 });
 
 test("a wrong address shows the not-found page", async ({ page }) => {

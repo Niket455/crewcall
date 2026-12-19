@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import { FullPageLoading } from "@/components/page-states";
 import { Panel } from "@/components/page-shell";
+import { BoardColumns } from "@/components/tasks/board-columns";
 import { TaskCard } from "@/components/tasks/task-card";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 import { useChangeStatus } from "@/components/tasks/use-change-status";
@@ -145,19 +146,12 @@ function Board({ ctx, tasks }: { ctx: BoardContext; tasks: Task[] }) {
             : "Nothing has been given to you in this event yet."}
         </Panel>
       ) : wide ? (
-        <div className="grid grid-cols-4 items-start gap-3">
-          {STATUS_ORDER.map((s) => (
-            <section key={s} aria-label={STATUS_LABEL[s]} className="flex flex-col gap-3">
-              <h2 className="flex items-center justify-between rounded-xl bg-muted px-3 py-2 text-lg font-semibold">
-                {STATUS_LABEL[s]}
-                <span className="text-base font-normal text-muted-foreground">
-                  {groups[s].length}
-                </span>
-              </h2>
-              {groups[s].map((t) => card(t, false))}
-            </section>
-          ))}
-        </div>
+        <BoardColumns
+          groups={groups}
+          card={(t) => card(t, false)}
+          canMove={(t) => canChangeStatus(team, t, userId)}
+          onMove={(t, to) => change(t, to)}
+        />
       ) : (
         <>
           <div role="group" aria-label="Show" className="flex flex-wrap gap-2">

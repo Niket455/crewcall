@@ -36,6 +36,19 @@ export function groupByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
   return groups;
 }
 
+/**
+ * Dragging on the wide board: the status a card dropped on column `overId` moves to, or null when
+ * nothing should happen (dropped outside a column, or back on its own column). The change itself
+ * is the same as the buttons' (`useChangeStatus`): same permissions, same Undo.
+ */
+export function dropStatus(
+  task: Pick<Task, "status">,
+  overId: string | number | null | undefined,
+): TaskStatus | null {
+  const to = STATUS_ORDER.find((s) => s === overId);
+  return to && to !== task.status ? to : null;
+}
+
 /** The venue-local "YYYY-MM-DDTHH:MM" a form shows for a stored UTC due time. */
 export function localDueValue(dueAt: string | null, timeZone: string): string | null {
   return dueAt ? `${localDate(dueAt, timeZone)}T${localTime(dueAt, timeZone)}` : null;

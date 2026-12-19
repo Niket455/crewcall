@@ -634,6 +634,37 @@ Goal: catch "the build works but a main screen is broken" before Render and Verc
   is never the only way.
 - Tests: unit test for "drop target -> status", one Playwright test at desktop size.
 
+### 7.1 After slice 6 (built 2026-12-20)
+
+- **Library: `@dnd-kit/core` 6.3** (stable, widely used, React 19 in its peer range). Its successor
+  `@dnd-kit/react` is still 0.x (0.5.4), so its API may change under us.
+- **Where:** `web/src/components/tasks/board-columns.tsx` (`BoardColumns`), used by the board only
+  at >= 1024 px; the phone list is unchanged. Columns are drop targets with the status as id;
+  cards are draggable only when `canChangeStatus` allows (members: their own). On drop,
+  `dropStatus(task, overId)` (`src/lib/task-board.ts`) gives the new status or null (dropped
+  outside, or back on its own column), then the same `useChangeStatus().change()` as the buttons:
+  optimistic, Undo toast, no new endpoint. Escape cancels a drag.
+- **Mouse and touch only, no keyboard dragging.** The section above chose dnd-kit partly for its
+  keyboard support, but on a board where every card already has a next-step button and the drawer
+  has all four statuses, keyboard dragging would only add a tab stop per card (and make every card
+  a "button" to a screen reader) for a move that's already one keypress away. WCAG 2.5.7 (dragging
+  movements) asks for a single-pointer alternative: the buttons are it. Screen-reader
+  announcements are in plain words ("Picked up “Book the DJ”", "... dropped on Doing").
+- **Mouse starts after 8 px, touch after holding 250 ms (5 px tolerance)**, so clicking a card's
+  title or button still clicks, and a swipe on a tablet still scrolls.
+- **Auto-scroll is off.** Columns stretch to the board's full height, so the target column is
+  always beside the card. With it on, a tall card near the bottom of the screen made dnd-kit
+  scroll the page by itself, and the dragged copy drifted ~340 px below the pointer (found in a
+  mid-drag screenshot, not by the tests).
+- **The dragged copy has a solid background**: the card's own hover style is 40% see-through,
+  and the pointer is always over the copy.
+- **Tests:** `dropStatus` unit tests (other columns incl. Stuck and Done; own column, outside,
+  a task id or the phone's "open" filter = nothing); e2e "a planner drags a card to another
+  column on the wide board" (desktop project only): a real mouse drag To do -> Doing, the toast,
+  and still Doing after a reload. Checked by hand (headless Chromium, 1280 px): a click on a
+  card's title still opens the drawer, Start still works, Escape mid-drag changes nothing.
+  Web unit tests 189 (+2), e2e 11 + 1 skipped (the drag test at phone size).
+
 ---
 
 ## 8. Slices

@@ -170,7 +170,8 @@ How the tests work:
 
 ## Browser tests (Playwright)
 
-Five smoke tests in `web/e2e/` walk the main paths in Chromium, at phone size and desktop size,
+Six smoke tests in `web/e2e/` walk the main paths in Chromium, at phone size and desktop size
+(dragging a card only at desktop size),
 against a **production build** of the web app and a local API on a throwaway seeded database. In
 CI that's the `e2e` job, and Render and Vercel deploy only when it's green. Why and what each test
 proves: [phase-6-hardening.md](phase-6-hardening.md) section 6.

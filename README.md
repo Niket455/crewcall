@@ -19,7 +19,8 @@ private) and watch a task you give out appear on the helper's screen in about a 
 
 - **Plan:** events with their own timezone, split into functions (Mehendi, Sangeet, ...) and tasks with a
   person, due time, priority and time needed.
-- **Run:** a task board for planners, "My tasks" for helpers, comments, and a history of every change.
+- **Run:** a task board for planners (drag cards between columns on a computer), "My tasks" for helpers,
+  comments, and a history of every change.
 - **Never miss a deadline:** reminders 24 and 2 hours before, and when a task is late. Tasks that can't be
   finished in the time left are marked "At risk" before they are late.
 - **Live:** changes show up on everyone's screen by themselves. If the connection drops, the app checks
@@ -107,7 +108,6 @@ macOS and Linux commands, sample data and tests: [docs/development.md](docs/deve
 
 - **AI help for planners (not built yet):** a first draft of the plan that the planner reviews before
   anything is saved, a daily briefing, and adding a task from a sentence.
-- **Hardening:** paging for long lists, structured logs, error tracking, browser tests.
 - **A mobile app** with push notifications, on the same API.
 
 ## How it was built
