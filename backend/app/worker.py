@@ -140,6 +140,8 @@ class Worker:
             await self._fail(job, JobError.REFUSED, str(exc))
         except InvalidOutput as exc:
             await self._fail(job, JobError.INVALID_OUTPUT, str(exc))
+        except jobs.JobGone as exc:
+            await self._fail(job, JobError.GONE, str(exc) or "gone")
         except Exception as exc:
             logger.exception("Job %s (%s) failed with a bug", job.id, job.kind)
             await self._fail(job, JobError.INTERNAL, type(exc).__name__)

@@ -17,7 +17,8 @@ from app.ai.client import (
     Refused,
 )
 
-TIMEOUT_MS = 30_000
+# A 60-task plan is ~6,000 output tokens; at Flash speeds that can take most of a minute.
+TIMEOUT_MS = 90_000
 
 # Finish reasons that mean "blocked", not "done".
 _BLOCKED = {
@@ -45,6 +46,11 @@ class GeminiClient:
             max_output_tokens=request.max_output_tokens,
             response_mime_type="application/json",
             response_schema=request.output,
+            thinking_config=(
+                types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+                if request.low_thinking
+                else None
+            ),
         )
         contents = [
             types.Content(role=m.role, parts=[types.Part(text=m.text)]) for m in request.messages

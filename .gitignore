@@ -26,3 +26,6 @@ out/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Eval report from a --fake run (backend/scripts/ai_eval.py)
+backend/evals/fake_report.md

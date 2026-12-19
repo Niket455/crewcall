@@ -129,7 +129,7 @@ hides it.
 ## Background jobs (AI)
 
 AI work runs as a background job (how it works: [ai.md](ai.md)). A feature's endpoint starts one
-and answers 202 with its id; nothing in this release starts one yet.
+and answers 202 with its id.
 
 | Endpoint | What it does |
 |---|---|
@@ -138,7 +138,27 @@ and answers 202 with its id; nothing in this release starts one yet.
 Starting AI work can answer **503** (AI is switched off) or **429** with `Retry-After` (over a limit:
 per person per hour, or the day's calls are used up). A failed job's `error_code`:
 `limit_reached` (try again after `retry_at`), `busy`, `unavailable`, `refused`, `invalid_output`,
-`internal`.
+`gone` (what it was for was deleted), `internal`.
+
+`GET /ai` (any signed-in user) says `{"enabled": true|false}`; apps hide AI buttons when it's off.
+
+### Draft a plan with AI
+
+Planners only (members 403, anyone else 404); a draft belongs to the planner who asked (others
+404). Demo accounts may use both POSTs. Design: [ai-plan-draft.md](ai-plan-draft.md).
+
+| Endpoint | What it does |
+|---|---|
+| `POST /events/{id}/plan-drafts` | `{description}` (10-1,500 characters) -> 202 with the draft's `job_id` and `status` |
+| `GET /events/{id}/plan-drafts/{job_id}` | `status`, `error_code`, `retry_at`, `used`, and once done the new `functions` (`ref`, name, venue, `start_at`/`end_at` in UTC) and `tasks` (`index`, title, `function_ref` or `function_id`, priority, `est_minutes`, `due_at` in UTC, `note`) |
+| `POST /events/{id}/plan-drafts/{job_id}/apply` | `{functions: [{ref, name}], tasks: [{index, title}]}`: what to keep, possibly renamed -> 201 with the counts |
+
+"Add to plan" takes only the selection and names; everything else comes from the stored draft,
+which passed the prompt's checks. It's all or nothing and once only (409 the second time, or
+before the draft is done). 422 when the selection doesn't match the draft (an unknown item, or a
+task whose new function isn't kept), 409 if the event's dates changed so a function no longer
+fits. A task for an existing function that was deleted since becomes event-wide. Activity:
+`function.created` / `task.created` with `source: "ai_draft"`, plus one `plan.draft_added`.
 
 ## Live updates (WebSocket)
 
@@ -170,6 +190,7 @@ service -> announce.*() -> publish() -> Postgres NOTIFY (on commit) -> listener 
 | Team or workspace deleted, workspace renamed | `team` | Everyone on its teams, and people waiting to join |
 | Reminder created, or read on another device | `notification` | That person only |
 | Background job queued, started, retried or finished | `job` | The person who asked only |
+| AI draft added to the plan | `event`, then one `task` (no `task_id`) | The whole team; the tasks (all unassigned) planners only |
 
 Members never hear about someone else's task, not even its id. A change without an id means
 "several": a `task` change with only a `team_id` says some of that team's tasks changed.

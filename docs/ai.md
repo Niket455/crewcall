@@ -2,8 +2,10 @@
 
 The plumbing that every AI feature uses: one way to call a model, a record of every call,
 background jobs, and limits that keep us inside Google's free quota. Built in Phase 5, slice 1.
-**No user-facing feature uses it yet.** The first one, a draft plan that the planner reviews
-before anything is saved, comes next.
+The first feature on top, **Draft with AI** (a draft plan that the planner reviews before
+anything is saved), is in [ai-plan-draft.md](ai-plan-draft.md): its backend is built
+(`app/ai/plan_draft.py`, `app/services/plan_drafts.py`, `app/api/ai.py`), and so is its review
+screen; a quality check with a real Gemini key comes before it is called done.
 
 ## What shaped it
 
@@ -30,8 +32,8 @@ before anything is saved, comes next.
 | `limits.py` | Calls per minute (in memory) and per day (from `ai_generations`) |
 | `generate.py` | `AIRunner.generate(prompt, input, caller)`: the one way to get an answer |
 
-`generate()` checks today's limits, waits for a free slot this minute, calls the model (45 s at
-most), and reads the answer as the prompt's output model plus the prompt's own checks. A wrong
+`generate()` checks today's limits, waits for a free slot this minute, calls the model (100 s at
+most; the Gemini client itself gives up after 90 s), and reads the answer as the prompt's output model plus the prompt's own checks. A wrong
 answer gets **one repair**: the model sees its answer and the list of problems. Still wrong means
 `InvalidOutput`. Every call, whatever happened, is one row in `ai_generations`.
 
@@ -50,6 +52,8 @@ Errors, in our own words:
 means the next version number. `tests/test_ai_prompts.py` keeps every version's fingerprint and
 fails when one changes without a new number, so a row in `ai_generations` always says exactly
 which prompt produced it.
+
+**Trying a prompt for real:** the eval suite below.
 
 ## The record (`ai_generations`)
 
@@ -85,6 +89,34 @@ INFO app.ai.generate ai.call prompt=plan_draft v=1 model=gemini-3.8-flash outcom
 
 Jobs and `ai_generations` write no activity-log entry: they are system records, not changes to
 the team's plan (an agreed exception, like the scan's reminders).
+
+## Evals: are the drafts any good? (`backend/evals/`)
+
+Unit tests use the fake model, so they prove the code, not the AI. Evals score real Gemini
+answers on fixed cases, with plain-code rules (no second model judging the first: that would
+spend free calls, grade differently each run, and need testing itself). Design and decisions:
+[ai-evals.md](ai-evals.md).
+
+- **Cases** (`evals/cases/plan_draft/*.json`, 8): each an event with a planner's description and
+  dates relative to today, what a good draft must include (or must not), a sensible task count,
+  and private text that must never reach the plan. Together they cover an empty plan, a half
+  planned one, a non-wedding abroad, a dinner tomorrow, a five-day wedding, a one-line
+  description, Hinglish, and a description with a name, phone number and email.
+- **Scorers** (`evals/plan_draft.py`): valid (passes `check()`), first time (no repair needed),
+  has what it needs, no repeats of the existing plan, sensible timing (a function's tasks due
+  before it starts, most tasks dated, bookings before confirmations), right size, private stays
+  private (also any phone number or email).
+- **Live** (`python scripts/ai_eval.py [case ...] [--record]`, from `backend/`, needs the key,
+  never in CI): runs the cases against Gemini at 4 calls a minute, prints pass/fail and writes
+  `docs/evals/plan_draft_v<N>.md`: totals, a table per case, and every draft in full for
+  reading. `--record` saves each answer, with the exact input sent and its scores, into its case
+  file. `--fake` tries the script without a key (every case fails: the fake answer fits none).
+- **Replay in CI** (`tests/test_ai_evals.py`): every recorded answer must still be valid, score no
+  worse than when recorded, and go through "Add to plan" on the test database with its local
+  times intact. The same steps run on the prompt's own example, so they are tested before any
+  recording exists. Cases without a recording are skipped.
+- **Rule:** a new prompt version ships with its live report committed, so the repo shows how each
+  version scored.
 
 ## Limits
 

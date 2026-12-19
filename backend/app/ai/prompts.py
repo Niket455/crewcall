@@ -32,6 +32,7 @@ class Prompt[I: BaseModel, O: BaseModel]:
     check: Callable[[O, I], list[str]] = field(default=_no_checks)
     temperature: float = 0.2
     max_output_tokens: int = 8192
+    low_thinking: bool = False
 
     def fingerprint(self) -> str:
         """Changes whenever what the model sees, or what we accept back, changes."""
@@ -39,7 +40,7 @@ class Prompt[I: BaseModel, O: BaseModel]:
             self.system,
             self.render(self.example_input),
             json.dumps(self.output.model_json_schema(), sort_keys=True),
-            f"{self.temperature} {self.max_output_tokens}",
+            f"{self.temperature} {self.max_output_tokens} {self.low_thinking}",
         ]
         return hashlib.sha256("\n\0\n".join(parts).encode()).hexdigest()[:16]
 

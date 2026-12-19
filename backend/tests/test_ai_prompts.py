@@ -11,7 +11,9 @@ from tests.ai_samples import SAMPLE, Answer
 
 # (name, version) -> fingerprint. When a prompt changes, give it the next version number and add
 # a line here; never edit a line. Old versions stay listed, so the record keeps its meaning.
-KNOWN: dict[tuple[str, int], str] = {}
+KNOWN: dict[tuple[str, int], str] = {
+    ("plan_draft", 1): "c392de9c65584ff2",
+}
 
 
 def test_every_prompt_change_has_a_new_version() -> None:

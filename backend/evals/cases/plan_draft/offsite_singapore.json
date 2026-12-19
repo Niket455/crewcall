@@ -1,0 +1,52 @@
+{
+  "name": "offsite_singapore",
+  "about": "Not a wedding, and not in India: no wedding habits, Singapore time.",
+  "event_name": "Acme sales offsite",
+  "starts_in_days": 30,
+  "days": 2,
+  "timezone": "Asia/Singapore",
+  "description": "Two-day offsite for 60 sales people at a Sentosa resort. Day one: kickoff talk, workshops, team dinner on the beach. Day two: awards and a half-day of team activities, buses back by 4 pm. Some people fly in from Jakarta and Manila.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "functions",
+        "pattern": "kick-?off|opening|keynote",
+        "why": "the kickoff"
+      },
+      {
+        "where": "functions",
+        "pattern": "award",
+        "why": "the awards"
+      },
+      {
+        "where": "tasks",
+        "pattern": "bus|coach|transport",
+        "why": "the buses back"
+      },
+      {
+        "where": "tasks",
+        "pattern": "flight|airport|arriv|travel",
+        "why": "people flying in"
+      }
+    ],
+    "exclude": [
+      {
+        "where": "functions",
+        "pattern": "mehe?n?di|sangeet|wedding|haldi|baraat",
+        "why": "wedding functions"
+      },
+      {
+        "where": "tasks",
+        "pattern": "bride|groom|mehe?n?di|sangeet|mandap",
+        "why": "wedding tasks"
+      }
+    ],
+    "tasks": [
+      10,
+      50
+    ],
+    "private": []
+  }
+}

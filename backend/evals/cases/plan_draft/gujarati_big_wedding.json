@@ -1,0 +1,41 @@
+{
+  "name": "gujarati_big_wedding",
+  "about": "A big five-day wedding: stays inside 12 functions and 60 tasks.",
+  "event_name": "Hetal & Raj's wedding",
+  "starts_in_days": 60,
+  "days": 5,
+  "timezone": "Asia/Kolkata",
+  "description": "Five-day Gujarati wedding in Ahmedabad, 700 guests. Ganesh sthapana and mandap muhurat on day one, mehendi on day two, a big garba night on day three, pithi on the morning of day four, the hast melap wedding on day four evening, and the reception on day five. Guests from the US and UK need hotel rooms and pickups.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "functions",
+        "pattern": "garba|raas|dandiya",
+        "why": "the garba night"
+      },
+      {
+        "where": "functions",
+        "pattern": "pithi|haldi",
+        "why": "the pithi"
+      },
+      {
+        "where": "functions",
+        "pattern": "ganesh|mandap muhurat",
+        "why": "the day-one rituals"
+      },
+      {
+        "where": "tasks",
+        "pattern": "pick-?up|airport|transport",
+        "why": "pickups for guests from abroad"
+      }
+    ],
+    "exclude": [],
+    "tasks": [
+      30,
+      60
+    ],
+    "private": []
+  }
+}

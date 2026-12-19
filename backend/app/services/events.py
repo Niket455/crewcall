@@ -121,14 +121,37 @@ async def create_function(
 ) -> Function:
     access: EventAccess = await get_event_access(session, event_id, user, planner=True)
     tz = access.event.timezone
-    function = Function(
-        event_id=event_id,
+    function = await add_function(
+        session,
+        access,
+        user,
         name=data.name,
         venue=data.venue or None,
         start_at=to_utc(data.start_at, tz),
         end_at=to_utc(data.end_at, tz),
     )
-    _check_times(function.start_at, function.end_at)
+    await announce.event_changed(session, access.team_id, event_id)
+    await session.commit()
+    return function
+
+
+async def add_function(
+    session: AsyncSession,
+    access: EventAccess,
+    user: User,
+    *,
+    name: str,
+    venue: str | None,
+    start_at: datetime,
+    end_at: datetime,
+    **log: Any,
+) -> Function:
+    """Add a function and its activity entry, without committing or announcing: the caller does,
+    once for everything it adds. Times in UTC. `log` goes into the activity entry."""
+    _check_times(start_at, end_at)
+    function = Function(
+        event_id=access.event.id, name=name, venue=venue, start_at=start_at, end_at=end_at
+    )
     session.add(function)
     await session.flush()
     activity.record(
@@ -136,12 +159,11 @@ async def create_function(
         team_id=access.team_id,
         actor=user,
         action="function.created",
-        event_id=event_id,
+        event_id=access.event.id,
         function_id=function.id,
         name=function.name,
+        **log,
     )
-    await announce.event_changed(session, access.team_id, event_id)
-    await session.commit()
     return function
 
 

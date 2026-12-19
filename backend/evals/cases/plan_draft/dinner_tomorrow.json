@@ -1,0 +1,42 @@
+{
+  "name": "dinner_tomorrow",
+  "about": "Very little time: every due date squeezed between today and tomorrow evening.",
+  "event_name": "Mum and Dad's anniversary dinner",
+  "starts_in_days": 1,
+  "days": 1,
+  "timezone": "Asia/Kolkata",
+  "description": "Dinner for 25 at home tomorrow at 8 pm for my parents' 30th anniversary. We need a caterer, a cake, flowers for the table and someone to take photos.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "tasks",
+        "pattern": "cake",
+        "why": "the cake"
+      },
+      {
+        "where": "tasks",
+        "pattern": "flower",
+        "why": "the flowers"
+      },
+      {
+        "where": "tasks",
+        "pattern": "cater|food|menu",
+        "why": "the caterer"
+      },
+      {
+        "where": "tasks",
+        "pattern": "photo",
+        "why": "the photos"
+      }
+    ],
+    "exclude": [],
+    "tasks": [
+      4,
+      20
+    ],
+    "max_functions": 2,
+    "private": []
+  }
+}

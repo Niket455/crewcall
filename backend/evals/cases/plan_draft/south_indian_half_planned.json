@@ -1,0 +1,59 @@
+{
+  "name": "south_indian_half_planned",
+  "about": "Half planned already: adds only what's missing and links tasks to existing functions.",
+  "event_name": "Meenakshi & Karthik's wedding",
+  "starts_in_days": 20,
+  "days": 2,
+  "timezone": "Asia/Kolkata",
+  "description": "Tamil Brahmin wedding in Chennai, 250 guests. Muhurtham at 7:30 am on day two at the kalyana mandapam, so the priests and the nadaswaram team must be there by 6. Reception the evening before. Banana-leaf lunch after the muhurtham.",
+  "functions": [
+    {
+      "name": "Reception",
+      "day": 1,
+      "start": "18:30",
+      "end": "22:30",
+      "venue": "Kalyana mandapam hall"
+    },
+    {
+      "name": "Muhurtham",
+      "day": 2,
+      "start": "06:00",
+      "end": "09:00",
+      "venue": "Kalyana mandapam"
+    }
+  ],
+  "tasks": [
+    {
+      "title": "Book the kalyana mandapam"
+    },
+    {
+      "title": "Confirm the head priest",
+      "function": "Muhurtham"
+    },
+    {
+      "title": "Order the reception flowers",
+      "function": "Reception"
+    }
+  ],
+  "expect": {
+    "include": [
+      {
+        "where": "tasks",
+        "pattern": "nadaswaram|nadhaswaram",
+        "why": "the nadaswaram team"
+      },
+      {
+        "where": "tasks",
+        "pattern": "banana|leaf|lunch|cater",
+        "why": "the banana-leaf lunch"
+      }
+    ],
+    "exclude": [],
+    "tasks": [
+      8,
+      45
+    ],
+    "max_functions": 4,
+    "private": []
+  }
+}

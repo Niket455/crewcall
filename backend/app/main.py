@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.ai import build_runner
 from app.api import (
+    ai,
     auth,
     comments,
     dashboard,
@@ -70,6 +71,7 @@ app.include_router(dashboard.router)
 app.include_router(comments.router)
 app.include_router(notifications.router)
 app.include_router(jobs.router)
+app.include_router(ai.router)
 app.include_router(internal.router)
 app.include_router(ws.router)
 

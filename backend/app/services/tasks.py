@@ -68,7 +68,18 @@ async def create_task(
     values = data.model_dump()
     if data.due_at is not None:
         values["due_at"] = to_utc(data.due_at, event.timezone)
-    task = Task(event_id=event_id, **values)
+    task = await add_task(session, event, user, values)
+    await announce.task_changed(session, event.team_id, task)
+    await session.commit()
+    return task
+
+
+async def add_task(
+    session: AsyncSession, event: Event, user: User, values: dict[str, Any], **log: Any
+) -> Task:
+    """Add a checked task and its activity entry, without committing or announcing: the caller
+    does, once for everything it adds. `values` are Task columns (times in UTC)."""
+    task = Task(event_id=event.id, **values)
     session.add(task)
     await session.flush()
     activity.record(
@@ -76,13 +87,12 @@ async def create_task(
         team_id=event.team_id,
         actor=user,
         action="task.created",
-        event_id=event_id,
+        event_id=event.id,
         task_id=task.id,
         title=task.title,
         assignee_id=task.assignee_id,
+        **log,
     )
-    await announce.task_changed(session, event.team_id, task)
-    await session.commit()
     return task
 
 

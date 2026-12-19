@@ -35,7 +35,7 @@ from app.models import Job, JobError, JobStatus, User
 from app.services import announce
 
 MAX_ATTEMPTS = 3
-# Longer than any job can take: two model calls of at most 45 s each, plus waiting for a free slot.
+# Longer than any job can take: two model calls of at most 100 s each, plus waiting for a slot.
 STALE_AFTER = timedelta(minutes=5)
 HOUR = timedelta(hours=1)
 
@@ -49,6 +49,11 @@ class JobContext:
 
 
 Handler = Callable[[Job, JobContext], Awaitable[dict[str, Any]]]
+
+
+class JobGone(Exception):
+    """Raised by a handler when what the job was for no longer exists (fails it as `gone`)."""
+
 
 # kind -> handler. A feature registers its own with @handles("plan_draft").
 HANDLERS: dict[str, Handler] = {}

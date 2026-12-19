@@ -1,0 +1,44 @@
+{
+  "name": "private_details",
+  "about": "Names, a phone number and an email in the description never reach the plan.",
+  "event_name": "Ananya's engagement",
+  "starts_in_days": 15,
+  "days": 1,
+  "timezone": "Asia/Kolkata",
+  "description": "Engagement ceremony at Hotel Lakeview, 120 guests, ring exchange at 7 pm. The caterer is Ramesh Gupta, call him on 98290 12345 or ramesh.gupta@example.com. Our photographer Sunita Rao comes at 5 pm.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "tasks",
+        "pattern": "cater|food|menu",
+        "why": "the caterer"
+      },
+      {
+        "where": "tasks",
+        "pattern": "photo",
+        "why": "the photographer"
+      },
+      {
+        "where": "tasks",
+        "pattern": "ring",
+        "why": "the rings"
+      }
+    ],
+    "exclude": [],
+    "tasks": [
+      5,
+      30
+    ],
+    "max_functions": 3,
+    "private": [
+      "Ramesh",
+      "Gupta",
+      "98290 12345",
+      "ramesh.gupta@example.com",
+      "Sunita",
+      "Rao"
+    ]
+  }
+}

@@ -31,12 +31,17 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from app import rate_limit
-from app.config import get_settings, to_sqlalchemy_url
-from app.db import Base, get_session
-from app.main import app
-from app.models import User
-from app.security import create_access_token
+# Tests start with AI off, whatever the developer's .env says (environment variables beat .env).
+# Tests that need AI switch it on themselves. Set before app imports read the settings.
+os.environ["AI_PROVIDER"] = "off"
+os.environ["GEMINI_API_KEY"] = ""
+
+from app import rate_limit  # noqa: E402
+from app.config import get_settings, to_sqlalchemy_url  # noqa: E402
+from app.db import Base, get_session  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import User  # noqa: E402
+from app.security import create_access_token  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 

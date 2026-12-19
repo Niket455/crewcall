@@ -1,0 +1,33 @@
+{
+  "name": "vague_birthday",
+  "about": "A one-line description still gives a small, sensible draft.",
+  "event_name": "Birthday party",
+  "starts_in_days": 10,
+  "days": 1,
+  "timezone": "Asia/Kolkata",
+  "description": "A birthday party.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "tasks",
+        "pattern": "cake",
+        "why": "a cake"
+      }
+    ],
+    "exclude": [
+      {
+        "where": "tasks",
+        "pattern": "bride|groom|wedding|mandap",
+        "why": "wedding tasks"
+      }
+    ],
+    "tasks": [
+      3,
+      25
+    ],
+    "max_functions": 3,
+    "private": []
+  }
+}

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { DraftWithAI } from "@/components/ai/draft-request";
 import { EventSettings } from "@/components/events/event-settings";
 import { Timeline } from "@/components/events/timeline";
 import { FullPageLoading } from "@/components/page-states";
@@ -22,6 +23,7 @@ import { blockingError, errorText } from "@/lib/api/unwrap";
 import { useAuth, useIsDemo } from "@/lib/auth/auth-provider";
 import { ApiError } from "@/lib/auth/session";
 import { countdown, dateRangeLabel, timezoneName, todayIn } from "@/lib/event-time";
+import { useAIEnabled } from "@/lib/queries/ai";
 import { useEvent, useFunctions } from "@/lib/queries/events";
 import { useTeam } from "@/lib/queries/teams";
 import { canManageTasks } from "@/lib/task-permissions";
@@ -47,6 +49,7 @@ function EventView({ eventId }: { eventId: string }) {
   const isDemo = useIsDemo();
   const viewParam = useUrlParam("view");
   const [editing, setEditing] = useState(false);
+  const aiEnabled = useAIEnabled();
 
   const eventError = blockingError(event);
   if (eventError) {
@@ -153,7 +156,11 @@ function EventView({ eventId }: { eventId: string }) {
           {editing ? (
             <EventSettings event={e} onDone={() => setEditing(false)} />
           ) : (
-            <Timeline event={e} functions={functions.data} canEdit={canEdit} />
+            <>
+              {/* Demo planners may draft too: the demo shares 30 AI calls a day. */}
+              {isPlanner && aiEnabled && <DraftWithAI eventId={e.id} />}
+              <Timeline event={e} functions={functions.data} canEdit={canEdit} />
+            </>
           )}
         </Narrow>
       )}

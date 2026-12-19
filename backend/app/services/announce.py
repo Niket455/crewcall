@@ -38,6 +38,14 @@ async def task_changed(
     )
 
 
+async def tasks_added(session: AsyncSession, team_id: uuid.UUID, event_id: uuid.UUID) -> None:
+    """Many unassigned tasks added to one event at once (an AI draft). Nobody else can see an
+    unassigned task, so only planners are told, once."""
+    await publish(
+        session, Topic.TASK, team=TeamAudience.PLANNERS, team_id=team_id, event_id=event_id
+    )
+
+
 async def tasks_unassigned(session: AsyncSession, team_id: uuid.UUID) -> None:
     """Someone left the team and their tasks went back to nobody. Planners give them out again."""
     await publish(session, Topic.TASK, team=TeamAudience.PLANNERS, team_id=team_id)

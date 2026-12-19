@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ai Status
+         * @description Apps hide their AI buttons when this says off.
+         */
+        get: operations["ai_status_ai_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/demo": {
         parameters: {
             query?: never;
@@ -205,6 +225,67 @@ export interface paths {
         put?: never;
         /** Create Function */
         post: operations["create_function_events__event_id__functions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/plan-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Plan Draft
+         * @description Planners: ask for a draft of the functions and tasks this event is missing. Answers at
+         *     once; follow it with GET .../plan-drafts/{job_id} (or the live `job` message).
+         */
+        post: operations["request_plan_draft_events__event_id__plan_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/plan-drafts/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan Draft
+         * @description The draft once `status` is done: times in UTC, nothing saved yet.
+         */
+        get: operations["get_plan_draft_events__event_id__plan_drafts__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{event_id}/plan-drafts/{job_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Plan Draft
+         * @description Add the kept functions and tasks (possibly renamed) to the plan, all at once, once.
+         */
+        post: operations["apply_plan_draft_events__event_id__plan_drafts__job_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -754,6 +835,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIStatus */
+        AIStatus: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** ActivityOut */
         ActivityOut: {
             /** Action */
@@ -785,6 +871,22 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+        };
+        /**
+         * ApplyDraft
+         * @description What to keep. Everything else (times, priorities, links) comes from the stored draft.
+         */
+        ApplyDraft: {
+            /**
+             * Functions
+             * @default []
+             */
+            functions: components["schemas"]["KeptFunction"][];
+            /**
+             * Tasks
+             * @default []
+             */
+            tasks: components["schemas"]["KeptTask"][];
         };
         /** AttentionItem */
         AttentionItem: {
@@ -887,6 +989,52 @@ export interface components {
             tasks: number;
             /** Took Ms */
             took_ms: number;
+        };
+        /** DraftApplied */
+        DraftApplied: {
+            /** Functions Created */
+            functions_created: number;
+            /** Tasks Created */
+            tasks_created: number;
+        };
+        /** DraftFunctionOut */
+        DraftFunctionOut: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Venue */
+            venue: string | null;
+        };
+        /** DraftTaskOut */
+        DraftTaskOut: {
+            /** Due At */
+            due_at: string | null;
+            /** Est Minutes */
+            est_minutes: number | null;
+            /** Function Id */
+            function_id: string | null;
+            /** Function Name */
+            function_name: string | null;
+            /** Function Ref */
+            function_ref: string | null;
+            /** Index */
+            index: number;
+            /** Note */
+            note: string | null;
+            priority: components["schemas"]["TaskPriority"];
+            /** Title */
+            title: string;
         };
         /** EventCreate */
         EventCreate: {
@@ -1055,7 +1203,7 @@ export interface components {
          * @description Why a job failed, for the app to put into words.
          * @enum {string}
          */
-        JobError: "limit_reached" | "busy" | "unavailable" | "refused" | "invalid_output" | "internal";
+        JobError: "limit_reached" | "busy" | "unavailable" | "refused" | "invalid_output" | "gone" | "internal";
         /**
          * JobOut
          * @description A background job, as the person who asked sees it. Apps word `error_code` themselves.
@@ -1095,6 +1243,20 @@ export interface components {
         JoinTeamIn: {
             /** Join Code */
             join_code: string;
+        };
+        /** KeptFunction */
+        KeptFunction: {
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+        };
+        /** KeptTask */
+        KeptTask: {
+            /** Index */
+            index: number;
+            /** Title */
+            title: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -1275,6 +1437,44 @@ export interface components {
             task_id: string;
             /** Task Title */
             task_title: string;
+        };
+        /**
+         * PlanDraftOut
+         * @description A draft plan and how far along it is. Nothing in it is saved until "Add to plan".
+         */
+        PlanDraftOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            error_code: components["schemas"]["JobError"] | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Functions */
+            functions: components["schemas"]["DraftFunctionOut"][];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Retry At */
+            retry_at: string | null;
+            status: components["schemas"]["JobStatus"];
+            /** Tasks */
+            tasks: components["schemas"]["DraftTaskOut"][];
+            /** Used */
+            used: boolean;
+        };
+        /** PlanDraftRequest */
+        PlanDraftRequest: {
+            /** Description */
+            description: string;
         };
         /** RefreshIn */
         RefreshIn: {
@@ -1549,6 +1749,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ai_status_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+        };
+    };
     demo_auth_demo_post: {
         parameters: {
             query?: never;
@@ -1997,6 +2217,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FunctionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_plan_draft_events__event_id__plan_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_draft_events__event_id__plan_drafts__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_plan_draft_events__event_id__plan_drafts__job_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftApplied"];
                 };
             };
             /** @description Validation Error */

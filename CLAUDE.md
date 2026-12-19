@@ -64,8 +64,8 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 
 ## Phases
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
-slice 1 (wrapper, record, jobs, limits) is built; next the plan generator with a review screen, then
-the eval suite in CI, task from a sentence and the daily briefing. Then 6 hardening (pagination, indexes, structured logs, error tracking),
+slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
+first live eval run with a real Gemini key; then task from a sentence and the daily briefing. Then 6 hardening (pagination, indexes, structured logs, error tracking),
 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
 
 ## Design notes by phase
@@ -234,11 +234,11 @@ the eval suite in CI, task from a sentence and the daily briefing. Then 6 harden
 - Phase 5 (AI layer; full description in `docs/ai.md`):
   - Slice 1, plumbing only (no user feature yet). `app/ai/`: `LLMClient` protocol (`client.py`,
     our own errors: RateLimited, QuotaExhausted, ProviderError(retryable), Refused,
-    InvalidOutput), `GeminiClient` (the only importer of the SDK; SDK retries off, 30 s timeout;
+    InvalidOutput), `GeminiClient` (the only importer of the SDK; SDK retries off, 90 s timeout;
     429 with a `PerDay` quota id = QuotaExhausted, else RateLimited with Google's `retryDelay`),
     `FakeClient` (scripted; with no script it returns the prompt's example), `Prompt` (versioned,
     `check()` for rules Pydantic can't express, fingerprints in `tests/test_ai_prompts.py`),
-    `AIRunner.generate()` (daily limits -> pacer -> call (45 s) -> validate -> one repair ->
+    `AIRunner.generate()` (daily limits -> pacer -> call (100 s) -> validate -> one repair ->
     record). `build_runner(settings)` in `app/ai/__init__.py`; `AI_PROVIDER` off|fake|gemini
     (prod refuses fake; gemini needs `GEMINI_API_KEY`).
   - `ai_generations`: one row per call, also failed ones; daily limits count it (midnight Pacific,
@@ -255,6 +255,29 @@ the eval suite in CI, task from a sentence and the daily briefing. Then 6 harden
     afterwards; for code that opens its own sessions. `tests/ai_samples.py` has a sample prompt.
   - `scripts/ai_smoke.py`: one real Gemini call (needs the key); never in CI.
   - Logging: `main.py` sends `app.*` loggers to stderr at INFO; one `ai.call ...` line per call.
+  - Slice 2, draft a plan (`docs/ai-plan-draft.md`; built, real-key check to come). Prompt
+    `app/ai/plan_draft.py` v1: input = event, today, description, existing functions and up to 150
+    task titles (never people); output in event-local "YYYY-MM-DD"/"HH:MM" with refs `f1`...;
+    `check()` words every rule for the repair; max 12 functions, 60 tasks; temperature 0.4, low
+    thinking, 16k output. `services/plan_drafts.py`: request (planner, 202), handler (snapshot in
+    one short session, then the call; event gone = `JobGone` -> error `gone`), read (UTC, links
+    resolved), apply (only selection + names from the client; one transaction via
+    `events.add_function` / `tasks.add_task`, the commit-free halves of the create services;
+    `source: "ai_draft"` + `plan.draft_added`; `jobs.used_at` = once only; `announce.tasks_added`
+    = one planners-only message). `GET /ai` -> `{enabled}`. Both POSTs are `@demo_allowed`.
+    `plan_drafts.today()` is patched in tests.
+    Web: "Draft with AI" on the Plan tab (`components/ai/draft-request.tsx`, `isPlanner` and
+    `useAIEnabled()`; demo planners too) -> `/events/[id]/draft?job=` (`draft-screen.tsx` +
+    `components/ai/draft-review.tsx`): waiting (polls 3 s + live `job`), failed (`failureText`, form
+    to retry), used, or the review (ticks + rename only, sticky "Add N ... to the plan").
+    Rules in `src/lib/plan-draft.ts`; draft query key sits under `jobKeys.job(id)`.
+  - Slice 3, evals (`docs/ai.md` "Evals"; built, first live run needs the key). `backend/evals/`:
+    `plan_draft.py` (Case with relative dates + `resolve(today)`, Expect, Recording, scorers
+    valid / first_time / include / no_repeats / timing / size / privacy, `render_report`) and
+    `cases/plan_draft/*.json` (8). `scripts/ai_eval.py [cases] [--record] [--fake]` -> report in
+    `docs/evals/plan_draft_v<N>.md`; `--record` writes the answer into the case file.
+    `tests/test_ai_evals.py` replays recordings (valid, no worse, applies with local times);
+    `tests/test_ai_eval_scorers.py`. A new prompt version ships with its live report.
 
 ## Code conventions
 - Routes in `app/api` stay thin; logic in `app/services`; shapes in `app/schemas`.

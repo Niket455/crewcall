@@ -1,0 +1,61 @@
+{
+  "name": "punjabi_wedding",
+  "about": "The main path: an empty plan, three days, several traditions and a weather hint.",
+  "event_name": "Simran & Arjun's wedding",
+  "starts_in_days": 45,
+  "days": 3,
+  "timezone": "Asia/Kolkata",
+  "description": "Punjabi wedding in Amritsar, about 400 guests, most from Delhi and Canada. Three days: mehendi and sangeet first, then the anand karaj at the gurdwara in the morning and the reception at the hotel at night. The family wants a dhol for the baraat and a jaggo the night before. Outdoor lawns at the hotel, December nights get cold.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "functions",
+        "pattern": "mehe?n?di|mehndi",
+        "why": "a mehendi function"
+      },
+      {
+        "where": "functions",
+        "pattern": "sangeet",
+        "why": "a sangeet function"
+      },
+      {
+        "where": "functions",
+        "pattern": "anand karaj|ceremony|wedding|pheras",
+        "why": "the wedding ceremony"
+      },
+      {
+        "where": "functions",
+        "pattern": "reception",
+        "why": "the reception"
+      },
+      {
+        "where": "tasks",
+        "pattern": "dhol",
+        "why": "the dhol for the baraat"
+      },
+      {
+        "where": "tasks",
+        "pattern": "jaggo",
+        "why": "the jaggo"
+      },
+      {
+        "where": "tasks",
+        "pattern": "heater|warm|blanket|bonfire|cold",
+        "why": "something for the cold nights"
+      },
+      {
+        "where": "tasks",
+        "pattern": "guest|hotel room|stay|accommodation",
+        "why": "rooms for guests from away"
+      }
+    ],
+    "exclude": [],
+    "tasks": [
+      15,
+      60
+    ],
+    "private": []
+  }
+}

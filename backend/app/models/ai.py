@@ -33,6 +33,7 @@ class JobError(StrEnum):
     UNAVAILABLE = "unavailable"  # Google didn't answer, or answered with an error
     REFUSED = "refused"  # the model's safety filters
     INVALID_OUTPUT = "invalid_output"  # still wrong after one repair
+    GONE = "gone"  # what the job was for (an event, say) was deleted meanwhile
     INTERNAL = "internal"  # a bug on our side
 
 
@@ -69,6 +70,8 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     run_after: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+    # When the person acted on the result (e.g. added a draft to the plan): a result is used once.
+    used_at: Mapped[datetime | None]
 
 
 class AIOutcome(StrEnum):

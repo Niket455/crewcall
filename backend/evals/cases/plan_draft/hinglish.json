@@ -1,0 +1,52 @@
+{
+  "name": "hinglish",
+  "about": "A description in mixed Hindi and English: understood, answered in English.",
+  "event_name": "Pooja & Vikram's shaadi",
+  "starts_in_days": 25,
+  "days": 2,
+  "timezone": "Asia/Kolkata",
+  "description": "Shaadi hai Jaipur mein, around 200 log. Pehle din mehendi aur sangeet, doosre din pheras aur vidaai. Baraat ke liye ghodi aur band chahiye, aur sabke liye rooms book karne hain.",
+  "functions": [],
+  "tasks": [],
+  "expect": {
+    "include": [
+      {
+        "where": "functions",
+        "pattern": "mehe?n?di|mehndi",
+        "why": "a mehendi function"
+      },
+      {
+        "where": "functions",
+        "pattern": "sangeet",
+        "why": "a sangeet function"
+      },
+      {
+        "where": "functions",
+        "pattern": "phera|wedding|ceremony",
+        "why": "the pheras"
+      },
+      {
+        "where": "tasks",
+        "pattern": "ghodi|horse|mare",
+        "why": "the ghodi for the baraat"
+      },
+      {
+        "where": "tasks",
+        "pattern": "\\bband\\b",
+        "why": "the band"
+      }
+    ],
+    "exclude": [
+      {
+        "where": "tasks",
+        "pattern": "\\b(hai|chahiye|karne|aur|ke liye)\\b",
+        "why": "Hindi words in tasks"
+      }
+    ],
+    "tasks": [
+      10,
+      50
+    ],
+    "private": []
+  }
+}

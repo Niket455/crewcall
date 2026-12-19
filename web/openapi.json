@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AIStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "AIStatus",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "action": {
@@ -87,6 +100,31 @@
           "created_at"
         ],
         "title": "ActivityOut",
+        "type": "object"
+      },
+      "ApplyDraft": {
+        "description": "What to keep. Everything else (times, priorities, links) comes from the stored draft.",
+        "properties": {
+          "functions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KeptFunction"
+            },
+            "maxItems": 12,
+            "title": "Functions",
+            "type": "array"
+          },
+          "tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KeptTask"
+            },
+            "maxItems": 60,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "ApplyDraft",
         "type": "object"
       },
       "AttentionItem": {
@@ -382,6 +420,162 @@
           "took_ms"
         ],
         "title": "DemoRebuilt",
+        "type": "object"
+      },
+      "DraftApplied": {
+        "properties": {
+          "functions_created": {
+            "title": "Functions Created",
+            "type": "integer"
+          },
+          "tasks_created": {
+            "title": "Tasks Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "functions_created",
+          "tasks_created"
+        ],
+        "title": "DraftApplied",
+        "type": "object"
+      },
+      "DraftFunctionOut": {
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "venue",
+          "start_at",
+          "end_at"
+        ],
+        "title": "DraftFunctionOut",
+        "type": "object"
+      },
+      "DraftTaskOut": {
+        "properties": {
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "est_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Est Minutes"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "function_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Name"
+          },
+          "function_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Ref"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "title",
+          "function_ref",
+          "function_id",
+          "function_name",
+          "priority",
+          "est_minutes",
+          "due_at",
+          "note"
+        ],
+        "title": "DraftTaskOut",
         "type": "object"
       },
       "EventCreate": {
@@ -780,6 +974,7 @@
           "unavailable",
           "refused",
           "invalid_output",
+          "gone",
           "internal"
         ],
         "title": "JobError",
@@ -901,6 +1096,47 @@
           "join_code"
         ],
         "title": "JoinTeamIn",
+        "type": "object"
+      },
+      "KeptFunction": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name"
+        ],
+        "title": "KeptFunction",
+        "type": "object"
+      },
+      "KeptTask": {
+        "properties": {
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "title"
+        ],
+        "title": "KeptTask",
         "type": "object"
       },
       "LoginIn": {
@@ -1312,6 +1548,102 @@
           "created_at"
         ],
         "title": "NotificationOut",
+        "type": "object"
+      },
+      "PlanDraftOut": {
+        "description": "A draft plan and how far along it is. Nothing in it is saved until \"Add to plan\".",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/DraftFunctionOut"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/DraftTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "used": {
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "event_id",
+          "description",
+          "status",
+          "error_code",
+          "retry_at",
+          "used",
+          "created_at",
+          "functions",
+          "tasks"
+        ],
+        "title": "PlanDraftOut",
+        "type": "object"
+      },
+      "PlanDraftRequest": {
+        "properties": {
+          "description": {
+            "maxLength": 1500,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "PlanDraftRequest",
         "type": "object"
       },
       "RefreshIn": {
@@ -2040,6 +2372,33 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/ai": {
+      "get": {
+        "description": "Apps hide their AI buttons when this says off.",
+        "operationId": "ai_status_ai_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ai Status",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/auth/demo": {
       "post": {
         "description": "Try the app as one of the demo's two people, without an account.",
@@ -2716,6 +3075,193 @@
         "summary": "Create Function",
         "tags": [
           "functions"
+        ]
+      }
+    },
+    "/events/{event_id}/plan-drafts": {
+      "post": {
+        "description": "Planners: ask for a draft of the functions and tasks this event is missing. Answers at\nonce; follow it with GET .../plan-drafts/{job_id} (or the live `job` message).",
+        "operationId": "request_plan_draft_events__event_id__plan_drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Plan Draft",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/events/{event_id}/plan-drafts/{job_id}": {
+      "get": {
+        "description": "The draft once `status` is done: times in UTC, nothing saved yet.",
+        "operationId": "get_plan_draft_events__event_id__plan_drafts__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Plan Draft",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/events/{event_id}/plan-drafts/{job_id}/apply": {
+      "post": {
+        "description": "Add the kept functions and tasks (possibly renamed) to the plan, all at once, once.",
+        "operationId": "apply_plan_draft_events__event_id__plan_drafts__job_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftApplied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Plan Draft",
+        "tags": [
+          "ai"
         ]
       }
     },

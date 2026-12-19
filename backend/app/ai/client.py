@@ -28,6 +28,9 @@ class LLMRequest:
     output: type[BaseModel]
     temperature: float = 0.2
     max_output_tokens: int = 8192
+    # Less "thinking" before answering: faster and cheaper, for tasks that are more listing than
+    # reasoning. Providers without such a setting ignore it.
+    low_thinking: bool = False
     # A valid answer, for the fake model in dev (it has no other way to know one).
     example: str = field(default="", repr=False)
 

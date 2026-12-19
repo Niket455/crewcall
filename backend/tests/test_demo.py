@@ -29,6 +29,9 @@ ALLOWED = {
     ("PATCH", "/comments/{comment_id}"),
     ("POST", "/notifications/read-all"),
     ("POST", "/notifications/{notification_id}/read"),
+    # AI: the demo may draft a plan and add it (30 model calls a day for all visitors together)
+    ("POST", "/events/{event_id}/plan-drafts"),
+    ("POST", "/events/{event_id}/plan-drafts/{job_id}/apply"),
 }
 # These don't act as a signed-in user, so the rule doesn't apply to them.
 NO_USER = {"/auth/register", "/auth/login", "/auth/demo", "/auth/refresh", "/auth/logout"}

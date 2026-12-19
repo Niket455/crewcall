@@ -1,6 +1,6 @@
 /**
- * Background jobs (AI work) are read with GET /jobs/{id}. The live `job` message refreshes them;
- * the screens that start and follow a job come with the first AI feature.
+ * Background jobs (AI work). The live `job` message refreshes everything under a job's key, so a
+ * feature keeps its own query there (e.g. `aiKeys.draft` in queries/ai.ts).
  */
 export const jobKeys = {
   all: ["jobs"] as const,

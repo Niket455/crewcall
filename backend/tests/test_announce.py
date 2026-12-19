@@ -6,7 +6,7 @@ were connected. Real delivery is covered by test_ws.py.
 """
 
 import ast
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -15,7 +15,7 @@ from app.config import get_settings
 from app.realtime import publish as publish_module
 from app.realtime.listener import find_recipients
 from app.realtime.messages import Signal
-from app.services import jobs
+from app.services import jobs, plan_drafts
 from app.services.scan import run_scan
 
 SERVICES = Path(__file__).resolve().parents[1] / "app" / "services"
@@ -308,6 +308,25 @@ async def test_a_job_is_heard_only_by_the_person_who_asked(
     assert await jobs.claim_next(db_session) is not None  # started: still only them
     assert await jobs.finish(db_session, job.id, 1, {}) is True
     assert await heard() == [("job", {"member"}), ("job", {"member"})]
+
+
+async def test_adding_an_ai_draft_is_one_event_and_one_task_change(
+    world, plan, heard, db_session, monkeypatch
+) -> None:
+    """Many new functions and tasks, two messages. New tasks are unassigned: planners only."""
+    from tests.test_plan_drafts import KEEP_ALL, ready_draft
+
+    monkeypatch.setattr(get_settings(), "ai_provider", "fake")
+    monkeypatch.setattr(plan_drafts, "today", lambda _tz: date(2027, 1, 10))
+    job_id = await ready_draft(world, plan, db_session)
+    await heard()
+    response = await world.client.post(
+        f"/events/{plan.event_id}/plan-drafts/{job_id}/apply",
+        json=KEEP_ALL,
+        headers=world.planner.headers,
+    )
+    assert response.status_code == 201, response.text
+    assert await heard() == [("event", TEAM), ("task", PLANNERS), ("job", {"planner"})]
 
 
 # --- nothing forgotten --------------------------------------------------------------------------

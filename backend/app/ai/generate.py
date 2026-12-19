@@ -34,7 +34,7 @@ from app.models import AIGeneration, AIOutcome
 logger = logging.getLogger(__name__)
 
 # Our own limit on top of the client's HTTP timeout, so that nothing can hang a job.
-CALL_TIMEOUT = 45.0
+CALL_TIMEOUT = 100.0  # just above the Gemini client's own 90 s
 MAX_PROBLEMS = 10  # in a repair message; more would only drown the important ones
 
 
@@ -106,6 +106,7 @@ class AIRunner:
             output=prompt.output,
             temperature=prompt.temperature,
             max_output_tokens=prompt.max_output_tokens,
+            low_thinking=prompt.low_thinking,
             example=prompt.example_output.model_dump_json(),
         )
         started = time.perf_counter()
