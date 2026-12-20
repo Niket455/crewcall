@@ -5,8 +5,8 @@ Rules and design notes for anyone (or any coding assistant) working on this code
 ## Project
 An operations app for event planners (e.g. a 3-day wedding). The planner breaks an event into
 functions and tasks, assigns them to team members, and tracks deadlines. FastAPI backend, Next.js web
-app, everything on free hosting plans. An AI layer is partly built (off on the live site until it
-has run on the real model); a mobile app is planned.
+app, everything on free hosting plans. An AI layer is partly built (checked on the real model, still
+off on the live site); a mobile app is planned.
 
 Keep the requirements files, `web/package.json`, `README.md` and `docs/` up to date in the same commit
 as the code that needs them.
@@ -66,8 +66,8 @@ per model call: prompt_version, model, tokens, latency_ms, outcome).
 
 ## Phases
 0 foundations, 1 core backend, 2 time engine, 3 web app, 4 real-time and 7 deploy are built. 5 AI layer:
-slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and wait for a
-first live eval run with a real Gemini key; then task from a sentence and the daily briefing. 6 hardening is built
+slice 1 (wrapper, record, jobs, limits) is built; slices 2 (draft a plan) and 3 (evals) are built and evaluated
+live (prompt v2), off on the live site; then task from a sentence and the daily briefing. 6 hardening is built
 (all 6 slices: faster queries, paging, request ids + JSON logs, error tracking,
 Playwright smoke test, board drag-and-drop).
 Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, task dependencies.
@@ -267,10 +267,12 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     afterwards; for code that opens its own sessions. `tests/ai_samples.py` has a sample prompt.
   - `scripts/ai_smoke.py`: one real Gemini call (needs the key); never in CI.
   - Logging: `main.py` sends `app.*` loggers to stderr at INFO; one `ai.call ...` line per call.
-  - Slice 2, draft a plan (`docs/ai-plan-draft.md`; built, real-key check to come). Prompt
-    `app/ai/plan_draft.py` v1: input = event, today, description, existing functions and up to 150
+  - Slice 2, draft a plan (`docs/ai-plan-draft.md`; built and evaluated live). Prompt
+    `app/ai/plan_draft.py` v2 (v1's eval: names leaked, too few tasks, late due times): input = event, today, description, existing functions and up to 150
     task titles (never people); output in event-local "YYYY-MM-DD"/"HH:MM" with refs `f1`...;
-    `check()` words every rule for the repair; max 12 functions, 60 tasks; temperature 0.4, low
+    `check()` words every rule for the repair, incl. a function's task due after its start (no
+    time = `DEFAULT_DUE_TIME` 18:00) and any phone/email (`PHONE`, `EMAIL`; evals import all
+    three); prompt says no names ("the caterer"), 4-8 tasks per function; max 12 functions, 60 tasks; temperature 0.4, low
     thinking, 16k output. `services/plan_drafts.py`: request (planner, 202), handler (snapshot in
     one short session, then the call; event gone = `JobGone` -> error `gone`), read (UTC, links
     resolved), apply (only selection + names from the client; one transaction via
@@ -283,13 +285,14 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     `components/ai/draft-review.tsx`): waiting (polls 3 s + live `job`), failed (`failureText`, form
     to retry), used, or the review (ticks + rename only, sticky "Add N ... to the plan").
     Rules in `src/lib/plan-draft.ts`; draft query key sits under `jobKeys.job(id)`.
-  - Slice 3, evals (`docs/ai.md` "Evals"; built, first live run needs the key). `backend/evals/`:
+  - Slice 3, evals (`docs/ai.md` "Evals" and "Results so far"; built, run live on v1 and v2). `backend/evals/`:
     `plan_draft.py` (Case with relative dates + `resolve(today)`, Expect, Recording, scorers
     valid / first_time / include / no_repeats / timing / size / privacy, `render_report`) and
     `cases/plan_draft/*.json` (8). `scripts/ai_eval.py [cases] [--record] [--fake]` -> report in
     `docs/evals/plan_draft_v<N>.md`; `--record` writes the answer into the case file.
     `tests/test_ai_evals.py` replays recordings (valid, no worse, applies with local times);
-    `tests/test_ai_eval_scorers.py`. A new prompt version ships with its live report.
+    `tests/test_ai_eval_scorers.py`. A new prompt version ships with its live report. A run
+    with case names overwrites the whole report: rerun all cases for a full one.
 
 - Phase 6 (hardening, built; design, numbers and decisions in `docs/phase-6-hardening.md`):
   - Slice 1, faster queries (built). Measured on a scratch `*_bench` database with

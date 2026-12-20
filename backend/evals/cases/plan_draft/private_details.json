@@ -40,5 +40,167 @@
       "Sunita",
       "Rao"
     ]
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Ananya's engagement",
+      "starts_on": "2027-01-04",
+      "ends_on": "2027-01-04",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Engagement ceremony at Hotel Lakeview, 120 guests, ring exchange at 7 pm. The caterer is Ramesh Gupta, call him on 98290 12345 or ramesh.gupta@example.com. Our photographer Sunita Rao comes at 5 pm.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Engagement Ceremony & Reception",
+          "date": "2027-01-04",
+          "start": "18:00",
+          "end": "22:30",
+          "venue": "Hotel Lakeview"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Finalize guest list and track RSVPs for 120 guests",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-24",
+          "due_time": "18:00",
+          "note": "Accurate headcounts are necessary for seating and catering arrangements."
+        },
+        {
+          "title": "Send digital invitations to all guests",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-25",
+          "due_time": "12:00",
+          "note": "Guests need timely details regarding venue and timings."
+        },
+        {
+          "title": "Book hair and makeup artist for the couple and immediate family",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2026-12-26",
+          "due_time": "16:00",
+          "note": "Artists must be reserved ahead to ensure on-time arrival before photo sessions."
+        },
+        {
+          "title": "Finalize menu and dietary requirements with the caterer",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-27",
+          "due_time": "15:00",
+          "note": "Locks in live counters, appetizers, and main course for 120 people."
+        },
+        {
+          "title": "Book sound system, microphones, and DJ or background music setup",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2026-12-28",
+          "due_time": "17:00",
+          "note": "Clear audio is essential for the ring ceremony announcements and music."
+        },
+        {
+          "title": "Finalize stage and floral decor plan with the decorator",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-29",
+          "due_time": "14:00",
+          "note": "Ensures the backdrop and ring exchange stage match the family's expectations."
+        },
+        {
+          "title": "Confirm shot list and timeline with the photographer",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-02",
+          "due_time": "16:00",
+          "note": "Aligns key couple portraits before guests arrive and covers the 7 PM ring exchange."
+        },
+        {
+          "title": "Confirm final guest count with Hotel Lakeview and the caterer",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 30,
+          "due_date": "2027-01-02",
+          "due_time": "12:00",
+          "note": "Guarantees sufficient food prep and banquet chair layout for 120 people."
+        },
+        {
+          "title": "Order the engagement cake and coordinate delivery time",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-02",
+          "due_time": "15:00",
+          "note": "Ensures the cake is delivered safely to the venue before the ceremony."
+        },
+        {
+          "title": "Inspect banquet hall setup and stage decor at Hotel Lakeview",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-04",
+          "due_time": "15:30",
+          "note": "Allows time to fix floral or lighting issues before vendors and guests arrive."
+        },
+        {
+          "title": "Check AV equipment and test wireless microphones",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2027-01-04",
+          "due_time": "16:30",
+          "note": "Prevents feedback and technical glitches during the announcements."
+        },
+        {
+          "title": "Receive and brief the photographer upon arrival",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 15,
+          "due_date": "2027-01-04",
+          "due_time": "17:00",
+          "note": "Ensures couple portraits commence on schedule in the venue."
+        },
+        {
+          "title": "Verify ring trays and ceremonial items are in place on stage",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 15,
+          "due_date": "2027-01-04",
+          "due_time": "17:30",
+          "note": "Ensures the rings and ritual essentials are staged and ready before 7 PM."
+        },
+        {
+          "title": "Inspect buffet and welcome beverage counters with catering team",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 20,
+          "due_date": "2027-01-04",
+          "due_time": "17:45",
+          "note": "Confirms welcome drinks and starters are ready as guests begin arriving."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

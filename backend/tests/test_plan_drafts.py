@@ -175,6 +175,44 @@ def test_a_draft_has_limits_and_no_repeats() -> None:
     assert MAX_TASKS == 60
 
 
+@pytest.mark.parametrize(
+    ("task", "due"),
+    [
+        # New functions: Mehendi (f1) starts 2027-02-13 11:00, the ceremony (f2) 2027-02-15 19:00;
+        # the Sangeet, already planned, 2027-02-14 18:00. No time = 18:00.
+        ({"function": "f2", "due_date": "2027-02-15", "due_time": "19:30"}, "2027-02-15 19:30"),
+        ({"function": "f1", "due_date": "2027-02-13", "due_time": None}, "2027-02-13 18:00"),
+        (
+            {"function": "Sangeet", "due_date": "2027-02-14", "due_time": "18:01"},
+            "2027-02-14 18:01",
+        ),
+    ],
+)
+def test_a_functions_task_is_due_by_its_start(task, due) -> None:
+    bad = DRAFT.model_copy(update={"tasks": [DRAFT.tasks[0].model_copy(update=task)]})
+    [message] = check(bad, event())
+    assert message.startswith("tasks[0]") and f"due {due}, after its function starts" in message
+
+
+def test_due_right_at_the_start_is_fine() -> None:
+    task = {"function": "sangeet", "due_date": "2027-02-14", "due_time": None}  # 18:00 = its start
+    good = DRAFT.model_copy(update={"tasks": [DRAFT.tasks[0].model_copy(update=task)]})
+    assert check(good, event()) == []
+
+
+@pytest.mark.parametrize(
+    "words",
+    ["Call the caterer on 98290 12345", "Mail ramesh.gupta@example.com", "Ring +91-98290-12345"],
+)
+def test_a_draft_carries_no_phone_numbers_or_emails(words) -> None:
+    task = DRAFT.tasks[0].model_copy(update={"note": words})
+    [message] = check(DRAFT.model_copy(update={"tasks": [task]}), event())
+    assert message.startswith("tasks[0]") and "no phone numbers or email addresses" in message
+    venue = DRAFT.functions[1].model_copy(update={"venue": words})
+    bad = DRAFT.model_copy(update={"functions": [DRAFT.functions[0], venue]})
+    assert any(m.startswith("functions[1]") and "no phone" in m for m in check(bad, event()))
+
+
 def test_once_the_event_is_over_no_task_gets_a_due_date() -> None:
     [message] = check(
         PlanDraft(functions=[], tasks=[DRAFT.tasks[1]]), event(today=date(2027, 3, 1))

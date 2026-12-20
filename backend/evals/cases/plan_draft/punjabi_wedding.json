@@ -57,5 +57,314 @@
       60
     ],
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 2,
+    "input": {
+      "event_name": "Simran & Arjun's wedding",
+      "starts_on": "2027-02-03",
+      "ends_on": "2027-02-05",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Punjabi wedding in Amritsar, about 400 guests, most from Delhi and Canada. Three days: mehendi and sangeet first, then the anand karaj at the gurdwara in the morning and the reception at the hotel at night. The family wants a dhol for the baraat and a jaggo the night before. Outdoor lawns at the hotel, December nights get cold.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Mehendi",
+          "date": "2027-02-03",
+          "start": "13:00",
+          "end": "17:00",
+          "venue": "Hotel Lawns"
+        },
+        {
+          "ref": "f2",
+          "name": "Sangeet & Jaggo Night",
+          "date": "2027-02-03",
+          "start": "19:00",
+          "end": "00:00",
+          "venue": "Hotel Banquet Hall & Lawns"
+        },
+        {
+          "ref": "f3",
+          "name": "Haldi & Chooda Ceremony",
+          "date": "2027-02-04",
+          "start": "09:30",
+          "end": "12:30",
+          "venue": "Hotel Courtyard"
+        },
+        {
+          "ref": "f4",
+          "name": "Baraat & Anand Karaj",
+          "date": "2027-02-04",
+          "start": "09:00",
+          "end": "14:00",
+          "venue": "Gurdwara Sahib"
+        },
+        {
+          "ref": "f5",
+          "name": "Wedding Reception",
+          "date": "2027-02-05",
+          "start": "19:30",
+          "end": "01:00",
+          "venue": "Hotel Lawns"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Block hotel room inventory for out-of-town guests",
+          "priority": "urgent",
+          "est_minutes": 120,
+          "due_date": "2026-12-28",
+          "due_time": "17:00",
+          "note": "Essential to secure rooms early for 400 guests arriving from Delhi and Canada."
+        },
+        {
+          "title": "Book airport and railway station transfer fleet",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-10",
+          "due_time": "18:00",
+          "note": "Ensures seamless arrivals for NRI and domestic travelers in Amritsar."
+        },
+        {
+          "title": "Finalize guest arrival tracking sheet and room allocation",
+          "priority": "medium",
+          "est_minutes": 180,
+          "due_date": "2027-01-25",
+          "due_time": "18:00",
+          "note": "Coordinates smooth check-in experiences with the hotel front desk."
+        },
+        {
+          "title": "Procure outdoor patio heaters and fire pits for cold evenings",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-18",
+          "due_time": "16:00",
+          "note": "Critical for outdoor lawn events due to severe chilly weather."
+        },
+        {
+          "title": "Assemble guest welcome hampers with shawls and dry fruits",
+          "priority": "medium",
+          "est_minutes": 120,
+          "due_date": "2027-02-02",
+          "due_time": "16:00",
+          "note": "Keeps arriving guests comfortable and warmly greeted in their rooms."
+        },
+        {
+          "title": "Book lead mehendi artist and assistant team",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-05",
+          "due_time": "18:00",
+          "note": "Multiple artists are required to cater to Canadian and Delhi relatives."
+        },
+        {
+          "title": "Confirm vibrant Punjabi seating setup with bolsters and umbrellas",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-20",
+          "due_time": "17:00",
+          "note": "Sets up the traditional daytime colorful lounge atmosphere."
+        },
+        {
+          "title": "Check mehendi bangle and parandi stall arrangement",
+          "function": "f1",
+          "priority": "low",
+          "est_minutes": 30,
+          "due_date": "2027-02-03",
+          "due_time": "11:30",
+          "note": "Ensures traditional giveaway favors are staged before guests arrive."
+        },
+        {
+          "title": "Inspect high-tea and Amritsari chaat station counter setup",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-03",
+          "due_time": "12:00",
+          "note": "Verifies live food stalls are operational prior to guest entry."
+        },
+        {
+          "title": "Hire traditional Jaggo props, decorated pots, and light sticks",
+          "function": "f2",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-12",
+          "due_time": "17:00",
+          "note": "Essential props needed for the authentic pre-wedding night celebrations."
+        },
+        {
+          "title": "Book sound, stage, and DJ setup with Punjabi music specialists",
+          "function": "f2",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-08",
+          "due_time": "18:00",
+          "note": "Crucial for running family dance performances and high-energy party."
+        },
+        {
+          "title": "Coordinate family performance tracks with the DJ",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-02-02",
+          "due_time": "20:00",
+          "note": "Prevents tech errors during scheduled dance sequences."
+        },
+        {
+          "title": "Deploy patio blowers and heaters across the lawn area",
+          "function": "f2",
+          "priority": "urgent",
+          "est_minutes": 45,
+          "due_date": "2027-02-03",
+          "due_time": "17:30",
+          "note": "Protects guests from outdoor freezing night temperatures."
+        },
+        {
+          "title": "Ensure fresh batteries in Jaggo LED pots and distribute sticks",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-03",
+          "due_time": "18:30",
+          "note": "Guarantees Jaggo procession runs smoothly after dark."
+        },
+        {
+          "title": "Procure traditional kaleerein, chooda set, and raw milk for ceremony",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-28",
+          "due_time": "18:00",
+          "note": "Essential cultural items required for maternal uncle rituals."
+        },
+        {
+          "title": "Set up marigold decor and low seating for morning rituals",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-04",
+          "due_time": "08:30",
+          "note": "Ensures courtyard is prepped for turmeric application without staining venue."
+        },
+        {
+          "title": "Confirm booking and permit at the Gurdwara Sahib",
+          "function": "f4",
+          "priority": "urgent",
+          "est_minutes": 90,
+          "due_date": "2026-12-25",
+          "due_time": "16:00",
+          "note": "Mandatory to lock the date and slot for Anand Karaj recitation."
+        },
+        {
+          "title": "Book dhol players and brass band for the baraat procession",
+          "function": "f4",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-14",
+          "due_time": "17:00",
+          "note": "Fulfills family request for a lively Punjabi baraat procession."
+        },
+        {
+          "title": "Source head coverings and rumals for visiting guests",
+          "function": "f4",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-22",
+          "due_time": "18:00",
+          "note": "Required compliance for all guests entering the Gurdwara."
+        },
+        {
+          "title": "Coordinate bus transportation from hotel to Gurdwara",
+          "function": "f4",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-02-01",
+          "due_time": "18:00",
+          "note": "Transfers all 400 guests punctually for the religious ceremony."
+        },
+        {
+          "title": "Confirm Guru Ka Langar and Kada Prashad logistics with Gurdwara committee",
+          "function": "f4",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-03",
+          "due_time": "16:00",
+          "note": "Ensures seamless community lunch serving for the wedding gathering before the event day."
+        },
+        {
+          "title": "Assemble baraat at Gurdwara entrance and line up dhol players",
+          "function": "f4",
+          "priority": "urgent",
+          "est_minutes": 30,
+          "due_date": "2027-02-04",
+          "due_time": "08:45",
+          "note": "Keeps the baraat start on schedule before the Milni."
+        },
+        {
+          "title": "Book live band or vocal performance artist for reception",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-07",
+          "due_time": "17:00",
+          "note": "Provides classy evening entertainment for wedding reception."
+        },
+        {
+          "title": "Finalize multi-cuisine banquet menu and bar inventory with caterer",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 120,
+          "due_date": "2027-01-16",
+          "due_time": "18:00",
+          "note": "Secures extensive food selection and liquor permits for 400 attendees."
+        },
+        {
+          "title": "Set up carpeted pathways and stage heaters across the reception lawn",
+          "function": "f5",
+          "priority": "urgent",
+          "est_minutes": 90,
+          "due_date": "2027-02-05",
+          "due_time": "17:30",
+          "note": "Crucial to combat severe cold for female guests in ethnic formal wear."
+        },
+        {
+          "title": "Check stage floral installation and couple sofa placement",
+          "function": "f5",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-05",
+          "due_time": "18:30",
+          "note": "Ensures the main photography backdrop is ready before couple entry."
+        },
+        {
+          "title": "Brief banquet manager and bar team on grand couple entrance cue",
+          "function": "f5",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-05",
+          "due_time": "19:00",
+          "note": "Coordinates cold pyros, spotlight, and champagne pouring seamlessly."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": false,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

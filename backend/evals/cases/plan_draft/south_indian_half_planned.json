@@ -55,5 +55,165 @@
     ],
     "max_functions": 4,
     "private": []
+  },
+  "recording": {
+    "prompt_version": 1,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Meenakshi & Karthik's wedding",
+      "starts_on": "2027-01-09",
+      "ends_on": "2027-01-10",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Tamil Brahmin wedding in Chennai, 250 guests. Muhurtham at 7:30 am on day two at the kalyana mandapam, so the priests and the nadaswaram team must be there by 6. Reception the evening before. Banana-leaf lunch after the muhurtham.",
+      "functions": [
+        {
+          "name": "Reception",
+          "date": "2027-01-09",
+          "start": "18:30",
+          "end": "22:30",
+          "venue": "Kalyana mandapam hall"
+        },
+        {
+          "name": "Muhurtham",
+          "date": "2027-01-10",
+          "start": "06:00",
+          "end": "09:00",
+          "venue": "Kalyana mandapam"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Book the kalyana mandapam"
+        },
+        {
+          "title": "Confirm the head priest",
+          "function": "Muhurtham"
+        },
+        {
+          "title": "Order the reception flowers",
+          "function": "Reception"
+        }
+      ]
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Vratham & Nichayathartham",
+          "date": "2027-01-09",
+          "start": "09:00",
+          "end": "12:30",
+          "venue": "Kalyana mandapam"
+        },
+        {
+          "ref": "f2",
+          "name": "Kalyana Sadhi (Banana-leaf Lunch)",
+          "date": "2027-01-10",
+          "start": "11:30",
+          "end": "14:30",
+          "venue": "Kalyana mandapam dining hall"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Book traditional Nadaswaram and Thavil troupe",
+          "function": "Muhurtham",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2026-12-24",
+          "due_time": "18:00",
+          "note": "Auspicious music must commence promptly at 06:00 AM before the muhurtham."
+        },
+        {
+          "title": "Finalize traditional Brahmin wedding caterer for all meals",
+          "priority": "urgent",
+          "est_minutes": 90,
+          "due_date": "2026-12-25",
+          "due_time": "17:00",
+          "note": "Crucial for arranging authentic 250-guest banana-leaf meals and reception buffet."
+        },
+        {
+          "title": "Source 300 fresh banana leaves for wedding lunch",
+          "function": "f2",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-08",
+          "due_time": "16:00",
+          "note": "Required fresh for the traditional post-muhurtham feast service."
+        },
+        {
+          "title": "Procure puja materials and homam samagri list from the priest",
+          "function": "Muhurtham",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-04",
+          "due_time": "12:00",
+          "note": "Ensures all ritual offerings are ready well before the early morning rites."
+        },
+        {
+          "title": "Book bridal hair, makeup, and saree drapist",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-26",
+          "due_time": "19:00",
+          "note": "Early morning call time required on muhurtham day for 9-yards madisar draping."
+        },
+        {
+          "title": "Order fresh mallipoo and traditional garlands (malais)",
+          "function": "Muhurtham",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-05",
+          "due_time": "14:00",
+          "note": "Essential for the garland exchange (maalai maatral) ceremony."
+        },
+        {
+          "title": "Arrange sound system and stage backdrop lighting",
+          "function": "Reception",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-02",
+          "due_time": "18:00",
+          "note": "Ensures comfortable stage setup for greeting 250 guests during reception."
+        },
+        {
+          "title": "Assemble return gift bags (thamboolam bags) with coconuts",
+          "priority": "medium",
+          "est_minutes": 120,
+          "due_date": "2027-01-08",
+          "due_time": "18:00",
+          "note": "Traditional thamboolam given to each departing family after lunch."
+        },
+        {
+          "title": "Confirm guest rooms and changing rooms at the mandapam",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-06",
+          "due_time": "12:00",
+          "note": "Ensures bridal parties have access for early morning preparation."
+        },
+        {
+          "title": "Confirm arrival time with nadaswaram team for 06:00 AM",
+          "function": "Muhurtham",
+          "priority": "high",
+          "est_minutes": 15,
+          "due_date": "2027-01-09",
+          "due_time": "20:00",
+          "note": "Reconfirms punctuality for the early morning muhurtham schedule."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

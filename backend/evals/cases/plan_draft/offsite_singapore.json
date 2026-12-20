@@ -48,5 +48,240 @@
       50
     ],
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Acme sales offsite",
+      "starts_on": "2027-01-19",
+      "ends_on": "2027-01-20",
+      "timezone": "Asia/Singapore",
+      "today": "2026-12-20",
+      "description": "Two-day offsite for 60 sales people at a Sentosa resort. Day one: kickoff talk, workshops, team dinner on the beach. Day two: awards and a half-day of team activities, buses back by 4 pm. Some people fly in from Jakarta and Manila.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Kickoff & Morning Keynote",
+          "date": "2027-01-19",
+          "start": "09:30",
+          "end": "12:30",
+          "venue": "Resort Ballroom"
+        },
+        {
+          "ref": "f2",
+          "name": "Breakout Workshops",
+          "date": "2027-01-19",
+          "start": "14:00",
+          "end": "17:30",
+          "venue": "Breakout Function Rooms"
+        },
+        {
+          "ref": "f3",
+          "name": "Beach Team Dinner",
+          "date": "2027-01-19",
+          "start": "19:00",
+          "end": "22:30",
+          "venue": "Resort Private Beachfront"
+        },
+        {
+          "ref": "f4",
+          "name": "Awards Ceremony & Breakfast",
+          "date": "2027-01-20",
+          "start": "08:30",
+          "end": "10:30",
+          "venue": "Resort Ballroom"
+        },
+        {
+          "ref": "f5",
+          "name": "Outdoor Team Building Activities",
+          "date": "2027-01-20",
+          "start": "11:00",
+          "end": "15:00",
+          "venue": "Resort Grounds & Lawn"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Finalize room block contract with Sentosa resort",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2026-12-24",
+          "due_time": "17:00",
+          "note": "Secures 60 guest rooms and event venue spaces before peak season locks out."
+        },
+        {
+          "title": "Collect flight itineraries from Jakarta and Manila regional attendees",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-05",
+          "due_time": "18:00",
+          "note": "Required to organize Changi airport pick-up schedules and manifest."
+        },
+        {
+          "title": "Book chartered coach transfers between Changi Airport and Sentosa",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-08",
+          "due_time": "15:00",
+          "note": "Ensures seamless transfer for overseas participants arriving on Jan 18 and 19."
+        },
+        {
+          "title": "Order customized trophies and certificates for sales award recipients",
+          "function": "f4",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-08",
+          "due_time": "17:00",
+          "note": "Production and engraving lead times require early placement."
+        },
+        {
+          "title": "Confirm AV staging and wireless mic setup for kickoff keynote",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-10",
+          "due_time": "16:00",
+          "note": "Keynote requires dual screens, lapel mics, and clickers."
+        },
+        {
+          "title": "Engage team building facilitator company for outdoor challenges",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-10",
+          "due_time": "18:00",
+          "note": "External facilitators need to prepare safety waivers and props for 60 participants."
+        },
+        {
+          "title": "Agree on beach BBQ dinner menu and beverage package with catering team",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-12",
+          "due_time": "17:00",
+          "note": "Must account for dietary requirements such as halal and vegetarian preferences."
+        },
+        {
+          "title": "Arrange breakout room stationery, flipcharts, and markers",
+          "function": "f2",
+          "priority": "low",
+          "est_minutes": 30,
+          "due_date": "2027-01-14",
+          "due_time": "14:00",
+          "note": "Required materials for sales group strategy sessions."
+        },
+        {
+          "title": "Confirm departure shuttle buses from Sentosa back to city and airport for 4 pm",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2027-01-15",
+          "due_time": "16:00",
+          "note": "Attendees need timely transfers after closing at 4 pm on day two."
+        },
+        {
+          "title": "Finalize rain contingency plan and indoor holding space for beach dinner",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2027-01-16",
+          "due_time": "12:00",
+          "note": "Singapore weather requires an alternate indoor venue in case of sudden downpour."
+        },
+        {
+          "title": "Distribute offsite welcome pack and final agenda to all participants",
+          "priority": "medium",
+          "est_minutes": 40,
+          "due_date": "2027-01-17",
+          "due_time": "12:00",
+          "note": "Prepares attendees with dress codes, schedules, and hotel check-in instructions."
+        },
+        {
+          "title": "Test ballroom audio, presentation slides, and lighting with AV technician",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2027-01-19",
+          "due_time": "08:30",
+          "note": "Ensures no technical hiccups before executive presentations begin."
+        },
+        {
+          "title": "Set up registration table and welcome delegate badge distribution",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-19",
+          "due_time": "08:45",
+          "note": "Ensures all attendees are checked in and handed their event passes."
+        },
+        {
+          "title": "Verify seating arrangements and audio equipment in breakout rooms",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-19",
+          "due_time": "13:30",
+          "note": "Ensures workshop spaces are properly configured during the lunch turnaround."
+        },
+        {
+          "title": "Inspect beachfront lighting, sound system, and seating setup",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-19",
+          "due_time": "18:00",
+          "note": "Validates ambient lighting and music readiness before guest arrival."
+        },
+        {
+          "title": "Set up awards stage, lectern, and display trophies",
+          "function": "f4",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-20",
+          "due_time": "07:45",
+          "note": "Arranges the presentation props and slide deck before morning breakfast ends."
+        },
+        {
+          "title": "Inspect outdoor team activity lawn and brief first-aid station",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2027-01-20",
+          "due_time": "10:15",
+          "note": "Ensures hydration points, shade, and safety checks are in position before games begin."
+        },
+        {
+          "title": "Coordinate luggage storage and check-out coordination with resort concierge",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-20",
+          "due_time": "10:45",
+          "note": "Rooms must be vacated before noon while attendees participate in team activities."
+        },
+        {
+          "title": "Supervise boarding of departure buses to airport and city",
+          "priority": "urgent",
+          "est_minutes": 45,
+          "due_date": "2027-01-20",
+          "due_time": "15:45",
+          "note": "Ensures all regional delegates with evening flights depart strictly by 16:00."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

@@ -5,7 +5,8 @@ background jobs, and limits that keep us inside Google's free quota. Built in Ph
 The first feature on top, **Draft with AI** (a draft plan that the planner reviews before
 anything is saved), is in [ai-plan-draft.md](ai-plan-draft.md): its backend is built
 (`app/ai/plan_draft.py`, `app/services/plan_drafts.py`, `app/api/ai.py`), and so is its review
-screen; a quality check with a real Gemini key comes before it is called done.
+screen. It has been run on the real model (prompt v2, see "Results so far" below); it stays off
+on the live site until switched on there.
 
 ## What shaped it
 
@@ -117,6 +118,22 @@ spend free calls, grade differently each run, and need testing itself). Design a
   recording exists. Cases without a recording are skipped.
 - **Rule:** a new prompt version ships with its live report committed, so the repo shows how each
   version scored.
+
+### Results so far (`gemini-3.8-flash`, 2026-12-20)
+
+| Prompt | Report | Passed | What failed |
+|---|---|---|---|
+| v1 | [plan_draft_v1.md](evals/plan_draft_v1.md) | 5 of 8 | Too few tasks for big weddings (15 and 13); the caterer's and photographer's names copied into task titles; two on-the-day tasks due after their function started |
+| v2 | [plan_draft_v2.md](evals/plan_draft_v2.md) | 5 of 6 answered | Punjabi wedding needed one repair (a task due after its function started); two cases got no answer (Google's free tier was overloaded: 503 / 504) |
+
+v2 says: never a person's name, phone or email ("the caterer"); a function's tasks are due by
+its start; usually 4 to 8 tasks per function plus event-wide work. `check()` now refuses a task
+due after its function starts and any phone number or email, so those go to the repair instead
+of the planner. v1's report holds 7 cases (the eighth, dinner_tomorrow, passed in a run of its
+own). In v2's run the three v1 failures pass (31 and 27 tasks, no names). Answers took 14-28 s,
+54 s with a repair; during Google's overloads calls failed at the 90 s timeout. The two missing
+cases are recorded again on a calm day; `south_indian_half_planned` still holds its v1 answer,
+which also passes v2's checks.
 
 ## Limits
 

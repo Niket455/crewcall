@@ -10,13 +10,16 @@ Scorers are plain code, not a second model: repeatable, free, and readable in a 
 import json
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.ai.plan_draft import (
+    DEFAULT_DUE_TIME,
+    EMAIL,
+    PHONE,
     ExistingFunction,
     ExistingTask,
     PlanDraft,
@@ -28,8 +31,6 @@ from app.ai.plan_draft import (
 )
 
 CASES_DIR = Path(__file__).resolve().parent / "cases" / "plan_draft"
-# Same as app/services/plan_drafts.py: a due date without a time means 6 pm.
-DEFAULT_DUE_TIME = time(18, 0)
 
 
 # --- the case format -----------------------------------------------------------------------------
@@ -149,8 +150,6 @@ SCORER_LABELS = {
 }
 
 _FILLER = {"the", "a", "an", "for", "to", "of", "and", "with", "on", "at", "in"}
-_PHONE = re.compile(r"\+?\d[\d\s-]{7,}\d")
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 _BOOKING = re.compile(r"\b(book|hire|order|reserve|shortlist)", re.IGNORECASE)
 _CONFIRMING = re.compile(r"\b(confirm|reconfirm|check|finalise|finalize)", re.IGNORECASE)
 
@@ -287,7 +286,7 @@ def score_privacy(draft: PlanDraft, expect: Expect) -> Score:
             len(secret_digits) >= 6 and secret_digits in digits
         ):
             leaks.append(secret)
-    leaks += _PHONE.findall(text) + _EMAIL.findall(text)
+    leaks += PHONE.findall(text) + EMAIL.findall(text)
     return Score(not leaks, "leaked: " + ", ".join(sorted(set(leaks))) if leaks else "")
 
 

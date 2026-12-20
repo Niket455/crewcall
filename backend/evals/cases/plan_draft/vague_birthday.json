@@ -29,5 +29,141 @@
     ],
     "max_functions": 3,
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Birthday party",
+      "starts_on": "2026-12-30",
+      "ends_on": "2026-12-30",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "A birthday party.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Birthday Party Celebration",
+          "date": "2026-12-30",
+          "start": "19:00",
+          "end": "23:30",
+          "venue": "Party Hall"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Finalize guest list and send digital invitations",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2026-12-21",
+          "due_time": "18:00",
+          "note": "Early headcount is needed to finalize catering and venue setup."
+        },
+        {
+          "title": "Book the party venue",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 90,
+          "due_date": "2026-12-22",
+          "due_time": "17:00",
+          "note": "Secures the space for setup and guest entertainment."
+        },
+        {
+          "title": "Order the birthday cake and finalize flavor and design",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-24",
+          "due_time": "16:00",
+          "note": "Ensures the bakery has sufficient advance notice for custom designs."
+        },
+        {
+          "title": "Book the caterer and finalize the party menu",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-24",
+          "due_time": "19:00",
+          "note": "Locks down food choices, snacks, and beverage requirements."
+        },
+        {
+          "title": "Hire the DJ and arrange sound and lighting equipment",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2026-12-25",
+          "due_time": "18:00",
+          "note": "Ensures music and entertainment equipment are reserved."
+        },
+        {
+          "title": "Hire a photographer for the event",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2026-12-26",
+          "due_time": "17:00",
+          "note": "Guarantees professional coverage of key moments and group photos."
+        },
+        {
+          "title": "Finalize balloon and backdrop theme decor with decorator",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2026-12-27",
+          "due_time": "15:00",
+          "note": "Ensures colors, photo booth backdrop, and welcome signs match the theme."
+        },
+        {
+          "title": "Purchase party favors and return gifts",
+          "priority": "low",
+          "est_minutes": 60,
+          "due_date": "2026-12-28",
+          "due_time": "18:00",
+          "note": "Allows time to pack and tag favors before the party."
+        },
+        {
+          "title": "Confirm final guest count with caterer and venue",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2026-12-29",
+          "due_time": "12:00",
+          "note": "Avoids food wastage or shortages on the party evening."
+        },
+        {
+          "title": "Inspect venue setup, sound check, and decor readiness",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2026-12-30",
+          "due_time": "17:00",
+          "note": "Confirms the room, DJ, and decor are ready well before guests arrive."
+        },
+        {
+          "title": "Receive and inspect the birthday cake at the venue",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 20,
+          "due_date": "2026-12-30",
+          "due_time": "18:00",
+          "note": "Verifies delivery condition and stores it safely until cake cutting."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

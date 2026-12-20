@@ -48,5 +48,225 @@
       50
     ],
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Pooja & Vikram's shaadi",
+      "starts_on": "2027-01-14",
+      "ends_on": "2027-01-15",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Shaadi hai Jaipur mein, around 200 log. Pehle din mehendi aur sangeet, doosre din pheras aur vidaai. Baraat ke liye ghodi aur band chahiye, aur sabke liye rooms book karne hain.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Mehendi",
+          "date": "2027-01-14",
+          "start": "11:00",
+          "end": "15:00",
+          "venue": "Hotel Lawns, Jaipur"
+        },
+        {
+          "ref": "f2",
+          "name": "Sangeet",
+          "date": "2027-01-14",
+          "start": "19:00",
+          "end": "00:00",
+          "venue": "Banquet Hall, Jaipur"
+        },
+        {
+          "ref": "f3",
+          "name": "Baraat & Pheras",
+          "date": "2027-01-15",
+          "start": "16:00",
+          "end": "21:00",
+          "venue": "Courtyard / Mandap, Jaipur"
+        },
+        {
+          "ref": "f4",
+          "name": "Vidaai",
+          "date": "2027-01-15",
+          "start": "21:30",
+          "end": "22:30",
+          "venue": "Main Entrance, Jaipur"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Block hotel rooms for 200 outstation guests",
+          "priority": "urgent",
+          "est_minutes": 120,
+          "due_date": "2026-12-24",
+          "due_time": "18:00",
+          "note": "Peak tourist season in Jaipur requires early room booking."
+        },
+        {
+          "title": "Book the mehendi artists and assistants",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-26",
+          "due_time": "18:00",
+          "note": "Enough artists are needed to cater to all guests on time."
+        },
+        {
+          "title": "Book the DJ and sound equipment for sangeet",
+          "function": "f2",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-27",
+          "due_time": "18:00",
+          "note": "Sound and lights must be secured well ahead of time."
+        },
+        {
+          "title": "Book the brass band, dhol players, and ghodi for baraat",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2026-12-28",
+          "due_time": "18:00",
+          "note": "Traditional ghodi and band are mandatory for the groom arrival."
+        },
+        {
+          "title": "Book the wedding photographer and videographer team",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2026-12-29",
+          "due_time": "18:00",
+          "note": "Needed across all two days of festivities."
+        },
+        {
+          "title": "Book the pandit for the wedding rituals and pheras",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-30",
+          "due_time": "18:00",
+          "note": "Ensures the samagri list and auspicious timings are aligned."
+        },
+        {
+          "title": "Finalise catering menus for all meals with the venue",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-03",
+          "due_time": "18:00",
+          "note": "Menus must reflect authentic Rajasthani and popular event cuisines."
+        },
+        {
+          "title": "Confirm rooming list and check-in welcome desk setup",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-08",
+          "due_time": "18:00",
+          "note": "Prevents chaos when 200 guests arrive in batches."
+        },
+        {
+          "title": "Finalise floral decor layouts for mehendi, sangeet, and mandap",
+          "priority": "medium",
+          "est_minutes": 90,
+          "due_date": "2027-01-09",
+          "due_time": "18:00",
+          "note": "Decor vendor needs clear layouts for timely execution."
+        },
+        {
+          "title": "Procure safas and stoles for the baraat procession",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-10",
+          "due_time": "18:00",
+          "note": "Safas are required for the groom side guests."
+        },
+        {
+          "title": "Reconfirm ghodi and brass band arrival time and route",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-01-12",
+          "due_time": "18:00",
+          "note": "Avoids delays at the venue gate for the baraat."
+        },
+        {
+          "title": "Set up seating, dry fruit platters, and canopies for mehendi",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 90,
+          "due_date": "2027-01-14",
+          "due_time": "09:30",
+          "note": "Low seating and comfortable cushions must be ready before guests arrive."
+        },
+        {
+          "title": "Verify arrival and setup of mehendi artists and cones",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 20,
+          "due_date": "2027-01-14",
+          "due_time": "10:30",
+          "note": "Ensures bride can begin her mehendi on schedule."
+        },
+        {
+          "title": "Test sound, stage lighting, and mic levels for sangeet performances",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-14",
+          "due_time": "17:30",
+          "note": "Family performances require properly tested audio tracks."
+        },
+        {
+          "title": "Ensure mandap setup, havan kund, and samagri are ready",
+          "function": "f3",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2027-01-15",
+          "due_time": "15:00",
+          "note": "Ritual items must be present before the pandit and couple arrive."
+        },
+        {
+          "title": "Assemble garland exchange (jaimala) flower garlands",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 20,
+          "due_date": "2027-01-15",
+          "due_time": "15:30",
+          "note": "Fresh jaimalas must be ready right after the baraat welcomes."
+        },
+        {
+          "title": "Decorate the decorated departure car for vidaai",
+          "function": "f4",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-01-15",
+          "due_time": "20:30",
+          "note": "Vehicle must be parked at the gate and ready before pheras conclude."
+        },
+        {
+          "title": "Prepare puffed rice (khoi) and coconuts for vidaai rituals",
+          "function": "f4",
+          "priority": "low",
+          "est_minutes": 15,
+          "due_date": "2027-01-15",
+          "due_time": "21:00",
+          "note": "Traditional departure ceremony requires specific offerings ready."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

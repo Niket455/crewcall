@@ -1,9 +1,9 @@
 # Checking the AI's work (evals)
 
 > **Status: Phase 5, slice 3. Approved 2026-12-19 with the picks below. Built** (cases, scorers,
-> report, replay test, `scripts/ai_eval.py`; how it works now: `docs/ai.md`, "Evals"). **Still to
-> do:** the first live run with a real key, which records the answers and writes the v1 report.
-> Then this file goes.
+> report, replay test, `scripts/ai_eval.py`; how it works now: `docs/ai.md`, "Evals"). Live runs
+> done on 2026-12-20: v1 and v2 reports in `docs/evals/`, results in `docs/ai.md`. **Still to do:**
+> record the two cases v2's run missed (Google overload). Then this file goes.
 
 ## The problem
 

@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.plan_draft import (
+    DEFAULT_DUE_TIME,
     MAX_EXISTING_TASKS,
     PLAN_DRAFT,
     DraftFunction,
@@ -45,8 +46,6 @@ from app.services.events import add_function
 from app.services.tasks import add_task
 
 KIND = "plan_draft"
-# A due date without a time: the end of a working day, so the reminders still come in daytime.
-DEFAULT_DUE_TIME = time(18, 0)
 
 
 # --- asking and reading --------------------------------------------------------------------------

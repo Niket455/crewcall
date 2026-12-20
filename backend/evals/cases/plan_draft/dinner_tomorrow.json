@@ -38,5 +38,133 @@
     ],
     "max_functions": 2,
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Mum and Dad's anniversary dinner",
+      "starts_on": "2026-12-21",
+      "ends_on": "2026-12-21",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Dinner for 25 at home tomorrow at 8 pm for my parents' 30th anniversary. We need a caterer, a cake, flowers for the table and someone to take photos.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Anniversary Dinner",
+          "date": "2026-12-21",
+          "start": "20:00",
+          "end": "23:30",
+          "venue": "Home"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Book the caterer for 25 guests",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 45,
+          "due_date": "2026-12-20",
+          "due_time": "15:00",
+          "note": "Immediate confirmation is required since the event is tomorrow evening."
+        },
+        {
+          "title": "Order the 30th anniversary cake",
+          "function": "f1",
+          "priority": "urgent",
+          "est_minutes": 30,
+          "due_date": "2026-12-20",
+          "due_time": "16:00",
+          "note": "Bakeries need advance notice to prepare a custom anniversary cake for tomorrow."
+        },
+        {
+          "title": "Book a freelance photographer",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2026-12-20",
+          "due_time": "18:00",
+          "note": "Secures professional coverage to capture key family moments."
+        },
+        {
+          "title": "Order table floral arrangements",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2026-12-20",
+          "due_time": "19:00",
+          "note": "Ensures fresh flowers are delivered in time for table setup."
+        },
+        {
+          "title": "Send reminder and directions to the 25 guests",
+          "priority": "medium",
+          "est_minutes": 20,
+          "due_date": "2026-12-20",
+          "due_time": "20:00",
+          "note": "Reconfirms attendance count for the caterer."
+        },
+        {
+          "title": "Clear and arrange living and dining area seating",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2026-12-21",
+          "due_time": "14:00",
+          "note": "Prepares adequate dining and mingling space at home before vendors arrive."
+        },
+        {
+          "title": "Receive and set up floral centerpieces",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2026-12-21",
+          "due_time": "16:00",
+          "note": "Allows time to style the dining tables before dinner."
+        },
+        {
+          "title": "Receive and inspect the anniversary cake",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 15,
+          "due_date": "2026-12-21",
+          "due_time": "17:00",
+          "note": "Ensures the cake arrived intact and can be refrigerated until serving."
+        },
+        {
+          "title": "Receive catering team and set up buffet warmers",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2026-12-21",
+          "due_time": "18:30",
+          "note": "Food and service stations must be fully ready before guests arrive."
+        },
+        {
+          "title": "Brief photographer on key family shots and cake cutting",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 15,
+          "due_date": "2026-12-21",
+          "due_time": "19:30",
+          "note": "Aligns the photographer on the evening schedule and essential group photos."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

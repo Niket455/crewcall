@@ -134,7 +134,7 @@ macOS and Linux commands, sample data and tests: [docs/development.md](docs/deve
 
 ## What's next
 
-- **AI help for planners.** Built, and switched off on the live site until it has run on the real model:
+- **AI help for planners.** Built and checked on the real model, still switched off on the live site:
   "Draft with AI" writes a first plan from a short description, which the planner reviews (tick and
   rename) before anything is saved, with an eval suite that scores the model's drafts. Next: adding a
   task from a sentence, and a daily briefing.

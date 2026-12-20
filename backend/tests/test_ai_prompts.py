@@ -13,6 +13,7 @@ from tests.ai_samples import SAMPLE, Answer
 # a line here; never edit a line. Old versions stay listed, so the record keeps its meaning.
 KNOWN: dict[tuple[str, int], str] = {
     ("plan_draft", 1): "c392de9c65584ff2",
+    ("plan_draft", 2): "635be81992b547ed",
 }
 
 

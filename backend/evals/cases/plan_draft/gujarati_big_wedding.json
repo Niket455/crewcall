@@ -37,5 +37,352 @@
       60
     ],
     "private": []
+  },
+  "recording": {
+    "prompt_version": 2,
+    "model": "gemini-3.8-flash",
+    "recorded_on": "2026-12-20",
+    "attempts": 1,
+    "input": {
+      "event_name": "Hetal & Raj's wedding",
+      "starts_on": "2027-02-18",
+      "ends_on": "2027-02-22",
+      "timezone": "Asia/Kolkata",
+      "today": "2026-12-20",
+      "description": "Five-day Gujarati wedding in Ahmedabad, 700 guests. Ganesh sthapana and mandap muhurat on day one, mehendi on day two, a big garba night on day three, pithi on the morning of day four, the hast melap wedding on day four evening, and the reception on day five. Guests from the US and UK need hotel rooms and pickups.",
+      "functions": [],
+      "tasks": []
+    },
+    "output": {
+      "functions": [
+        {
+          "ref": "f1",
+          "name": "Ganesh Sthapana & Mandap Muhurat",
+          "date": "2027-02-18",
+          "start": "09:00",
+          "end": "13:00"
+        },
+        {
+          "ref": "f2",
+          "name": "Mehendi",
+          "date": "2027-02-19",
+          "start": "16:00",
+          "end": "22:00"
+        },
+        {
+          "ref": "f3",
+          "name": "Garba & Sangeet Night",
+          "date": "2027-02-20",
+          "start": "19:00",
+          "end": "01:00"
+        },
+        {
+          "ref": "f4",
+          "name": "Pithi",
+          "date": "2027-02-21",
+          "start": "09:30",
+          "end": "12:30"
+        },
+        {
+          "ref": "f5",
+          "name": "Wedding Ceremony (Hast Melap)",
+          "date": "2027-02-21",
+          "start": "17:00",
+          "end": "23:00"
+        },
+        {
+          "ref": "f6",
+          "name": "Wedding Reception",
+          "date": "2027-02-22",
+          "start": "19:30",
+          "end": "23:30"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Block hotel room inventory for international guests",
+          "priority": "urgent",
+          "est_minutes": 120,
+          "due_date": "2027-01-05",
+          "due_time": "18:00",
+          "note": "Secures sufficient room blocks in Ahmedabad for US and UK travelers during peak wedding season."
+        },
+        {
+          "title": "Finalize airport transfer logistics and fleet for international arrivals",
+          "priority": "high",
+          "est_minutes": 90,
+          "due_date": "2027-01-20",
+          "due_time": "18:00",
+          "note": "Ensures scheduled pickups for overseas guests arriving at Ahmedabad airport."
+        },
+        {
+          "title": "Book master wedding photographer and videography crew",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2027-01-10",
+          "due_time": "18:00",
+          "note": "Locks in the photo and video coverage across all five days."
+        },
+        {
+          "title": "Send digital save-the-dates and travel itinerary to overseas guests",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-08",
+          "due_time": "18:00",
+          "note": "Helps foreign guests book flights and coordinate arrival times."
+        },
+        {
+          "title": "Confirm guest welcome hampers and place them in hotel rooms",
+          "priority": "medium",
+          "est_minutes": 180,
+          "due_date": "2027-02-17",
+          "due_time": "15:00",
+          "note": "Provides a warm traditional Gujarati welcome for checking-in guests."
+        },
+        {
+          "title": "Book priest and finalize samagri list for Ganesh Sthapana",
+          "function": "f1",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-01-15",
+          "due_time": "18:00",
+          "note": "Essential to ensure the pandit is reserved and ritual items are listed."
+        },
+        {
+          "title": "Purchase puja samagri and mandap muhurat ritual items",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 90,
+          "due_date": "2027-02-17",
+          "due_time": "17:00",
+          "note": "Prevents delays on the opening ritual morning."
+        },
+        {
+          "title": "Confirm traditional Gujarati lunch menu for Ganesh Sthapana",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-10",
+          "due_time": "18:00",
+          "note": "Ensures traditional lunch service is locked in for family attendees."
+        },
+        {
+          "title": "Check mandap muhurat floral setup and seating",
+          "function": "f1",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-18",
+          "due_time": "08:00",
+          "note": "Verifies seating and floral arrangements are complete before the puja begins."
+        },
+        {
+          "title": "Book lead mehendi artist and team for 700 guests",
+          "function": "f2",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2027-01-12",
+          "due_time": "18:00",
+          "note": "Requires a large team of mehendi artists to cater to female guests."
+        },
+        {
+          "title": "Finalize mehendi live chaat counters and dinner menu",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-05",
+          "due_time": "18:00",
+          "note": "Aligns the food stalls with the festive outdoor theme."
+        },
+        {
+          "title": "Confirm sound setup and acoustic playlist for Mehendi",
+          "function": "f2",
+          "priority": "low",
+          "est_minutes": 30,
+          "due_date": "2027-02-16",
+          "due_time": "18:00",
+          "note": "Sets the festive vibe during henna application."
+        },
+        {
+          "title": "Verify bridal mehendi seating lounge and lighting setup",
+          "function": "f2",
+          "priority": "medium",
+          "est_minutes": 40,
+          "due_date": "2027-02-19",
+          "due_time": "14:30",
+          "note": "Guarantees comfort and bright lighting for intricate bridal mehendi."
+        },
+        {
+          "title": "Book traditional Garba orchestra band and singer",
+          "function": "f3",
+          "priority": "urgent",
+          "est_minutes": 60,
+          "due_date": "2027-01-08",
+          "due_time": "18:00",
+          "note": "Top Gujarati folk and garba artists book up months in advance."
+        },
+        {
+          "title": "Procure customized dandiya sticks for 700 guests",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 60,
+          "due_date": "2027-01-25",
+          "due_time": "18:00",
+          "note": "Ensures every guest receives a pair of dandiya upon entry."
+        },
+        {
+          "title": "Confirm sound permissions and midnight licensing for Garba",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-02-05",
+          "due_time": "18:00",
+          "note": "Avoids local police or sound curfew compliance issues."
+        },
+        {
+          "title": "Inspect wooden dance floor and circular lighting truss",
+          "function": "f3",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-02-20",
+          "due_time": "16:30",
+          "note": "Protects dancers from splinters and guarantees adequate lighting for the circle."
+        },
+        {
+          "title": "Test sound check and stage monitors with Garba band",
+          "function": "f3",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-20",
+          "due_time": "17:30",
+          "note": "Prevents acoustic feedback and delay at the event start."
+        },
+        {
+          "title": "Arrange organic turmeric paste, flowers, and pithi chowki",
+          "function": "f4",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-18",
+          "due_time": "18:00",
+          "note": "Prepares skin-safe paste and traditional seating for the bride and groom."
+        },
+        {
+          "title": "Set up water drainage and cleanup crew for Pithi ceremony",
+          "function": "f4",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-21",
+          "due_time": "08:30",
+          "note": "Ensures quick slip-free cleanup of haldi paste and water."
+        },
+        {
+          "title": "Confirm breakfast and fresh juice service for Pithi guests",
+          "function": "f4",
+          "priority": "low",
+          "est_minutes": 30,
+          "due_date": "2027-02-21",
+          "due_time": "08:45",
+          "note": "Keeps guests refreshed during morning rituals."
+        },
+        {
+          "title": "Book wedding mandap designer and floral decorator",
+          "function": "f5",
+          "priority": "urgent",
+          "est_minutes": 90,
+          "due_date": "2027-01-10",
+          "due_time": "18:00",
+          "note": "Secures the central structural element for the Hast Melap ceremony."
+        },
+        {
+          "title": "Book baraat brass band and vintage car for groom's procession",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-18",
+          "due_time": "18:00",
+          "note": "Secures lively grand arrival equipment and entertainment for the baraat."
+        },
+        {
+          "title": "Coordinate varmala cold pyro and floral jaimalas",
+          "function": "f5",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-15",
+          "due_time": "18:00",
+          "note": "Ensures fresh garlands and safe special effects for the garland exchange."
+        },
+        {
+          "title": "Verify havan kund ventilation and seating around the mandap",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 45,
+          "due_date": "2027-02-21",
+          "due_time": "15:00",
+          "note": "Ensures ceremonial sacred fire smoke vents safely away from 700 guests."
+        },
+        {
+          "title": "Brief coordinator on Hast Melap muhurat timing and kanyadaan rituals",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 30,
+          "due_date": "2027-02-21",
+          "due_time": "16:00",
+          "note": "Keeps the sacred muhurat synchronized with priest requirements."
+        },
+        {
+          "title": "Finalize multi-cuisine grand buffet menu for 700 wedding guests",
+          "function": "f5",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-02-08",
+          "due_time": "18:00",
+          "note": "Locks down live food stations and dining flow for peak crowd."
+        },
+        {
+          "title": "Book stage decor and lighting team for the Reception",
+          "function": "f6",
+          "priority": "high",
+          "est_minutes": 60,
+          "due_date": "2027-01-18",
+          "due_time": "18:00",
+          "note": "Finalizes the formal stage backdrop for couple greetings and photos."
+        },
+        {
+          "title": "Brief emcee and sound technician on reception running order",
+          "function": "f6",
+          "priority": "medium",
+          "est_minutes": 45,
+          "due_date": "2027-02-19",
+          "due_time": "18:00",
+          "note": "Ensures smooth pacing for speeches, cake cutting, and couple entry."
+        },
+        {
+          "title": "Set up queue management stanchions at reception greeting stage",
+          "function": "f6",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-22",
+          "due_time": "18:00",
+          "note": "Maintains an orderly photo queue for 700 guests congratulating the newlyweds."
+        },
+        {
+          "title": "Conduct final catering walkthrough and dessert counter inspection",
+          "function": "f6",
+          "priority": "medium",
+          "est_minutes": 30,
+          "due_date": "2027-02-22",
+          "due_time": "18:30",
+          "note": "Guarantees banquet ready status before guests arrive."
+        }
+      ]
+    },
+    "scores": {
+      "valid": true,
+      "first_time": true,
+      "include": true,
+      "no_repeats": true,
+      "timing": true,
+      "size": true,
+      "privacy": true
+    }
   }
 }

@@ -2,8 +2,9 @@
 
 > **Status: Phase 5, slice 2. Approved 2026-12-19 with the picks below. Built**: the backend
 > (prompt, endpoints, job, "Add to plan") and the review screen, tried
-> with the fake model. **Still to do:** the quality check with a real Gemini key (prompt v1 may
-> change after it). Then the final version moves into `docs/ai.md` and this file goes.
+> with the fake model, then checked on the real model: prompt v2 after v1's eval run (results in
+> `docs/ai.md`, "Results so far"). **Still to do:** switch it on live, then the final version
+> moves into `docs/ai.md` and this file goes.
 
 ## What the planner gets
 

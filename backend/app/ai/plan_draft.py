@@ -9,6 +9,7 @@ simple on purpose (plain strings, no patterns): formats and every rule are check
 whose messages go back to the model for its one repair.
 """
 
+import re
 from datetime import date, datetime, time
 from typing import Literal
 
@@ -19,6 +20,14 @@ from app.ai.prompts import Prompt, register
 MAX_FUNCTIONS = 12
 MAX_TASKS = 60
 MAX_EXISTING_TASKS = 150  # titles shown to the model so it doesn't repeat them
+# A due date without a time: the end of a working day, so the reminders still come in daytime.
+# Used when a draft is read (app/services/plan_drafts.py), checked (below) and scored (evals).
+DEFAULT_DUE_TIME = time(18, 0)
+
+# Contact details in the plan (v2): helpers read every task, so none may carry them. Names can't
+# be told apart from venues and rituals by a pattern; the prompt rules those out, the evals check.
+PHONE = re.compile(r"\+?\d[\d\s-]{7,}\d")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 Priority = Literal["low", "medium", "high", "urgent"]
 
@@ -117,6 +126,11 @@ def check(draft: PlanDraft, data: PlanDraftInput) -> list[str]:
         problems.append("tasks: give at least one task")
 
     existing = {_key(f.name) for f in data.functions}
+    starts: dict[object, datetime] = {  # when each function begins, local time
+        ("existing", f.name): datetime.combine(f.date, start)
+        for f in data.functions
+        if (start := parse_time(f.start))
+    }
     refs: set[str] = set()
     new_names: set[str] = set()
     for i, f in enumerate(draft.functions):
@@ -144,6 +158,10 @@ def check(draft: PlanDraft, data: PlanDraftInput) -> list[str]:
             problems.append(f"{where}: start and end can't be the same time")
         if f.venue is not None and len(f.venue) > 200:
             problems.append(f"{where}.venue: at most 200 characters")
+        if day is not None and start is not None:
+            starts[("new", f.ref)] = datetime.combine(day, start)
+        if _contact(f.name, f.venue):
+            problems.append(f"{where}: no phone numbers or email addresses")
 
     last_day = data.ends_on
     seen_titles: set[tuple[str | None, str]] = set()
@@ -179,9 +197,27 @@ def check(draft: PlanDraft, data: PlanDraftInput) -> list[str]:
                     f"{where}.due_date: {t.due_date} must be between today ({data.today}) and "
                     f"the event's last day ({last_day})"
                 )
+            elif isinstance(link, tuple) and link in starts:
+                at = (parse_time(t.due_time) if t.due_time else None) or DEFAULT_DUE_TIME
+                begins = starts[link]
+                if datetime.combine(due, at) > begins:
+                    problems.append(
+                        f"{where}: due {t.due_date} {at:%H:%M}, after its function starts "
+                        f"({begins:%Y-%m-%d %H:%M}); a function's tasks are due by its start "
+                        "(a due date without a time counts as 18:00)"
+                    )
         if t.note is not None and len(t.note) > 300:
             problems.append(f"{where}.note: at most 300 characters")
+        if _contact(t.title, t.note):
+            problems.append(
+                f"{where}: no phone numbers or email addresses; name the role (the caterer)"
+            )
     return problems
+
+
+def _contact(*texts: str | None) -> bool:
+    text = " ".join(t for t in texts if t)
+    return bool(PHONE.search(text) or EMAIL.search(text))
 
 
 _UNKNOWN = object()
@@ -219,12 +255,20 @@ Rules:
 - Order matters: book early, confirm a few days before, set up on the day. Give due dates and
   times between today and the event's last day. Leave a task's due date empty when no date makes
   sense.
+- A task linked to a function is due by the time that function starts, never later. Work on the
+  day itself needs a due_time before the start: a due date without a time counts as 18:00.
 - Priority: urgent only for what blocks the event if late; most tasks are medium.
 - est_minutes is the time the work itself takes.
 - A note, if any, is one short sentence on why the task matters.
-- Use what the description says (guest count, venue, traditions, weather). Don't invent names of
-  people, vendors or phone numbers.
-- At most 12 new functions and 60 tasks. Fewer, useful tasks beat many generic ones.
+- Use what the description says (guest count, venue, traditions, weather).
+- Never put a person's name, a phone number or an email address in a function or task, even when
+  the description gives them: the whole team reads these tasks. Say who by their role: "Confirm
+  the menu with the caterer", "Brief the photographer on the shot list". Don't invent names.
+- Size the plan to the event. Cover each function's booking, confirming and on-the-day work:
+  usually 4 to 8 tasks per function, plus the event-wide work (guest list, rooms, transport,
+  payments). A small dinner needs a handful of tasks; a big wedding over several days needs 30
+  or more. Every task is one a planner would really tick off, never filler.
+- At most 12 new functions and 60 tasks.
 """
 
 
@@ -298,7 +342,9 @@ EXAMPLE_OUTPUT = PlanDraft(
 PLAN_DRAFT = register(
     Prompt(
         name="plan_draft",
-        version=1,
+        # v2: no names or contact details, tasks due by their function's start, a size guide.
+        # Why: docs/evals/plan_draft_v1.md (v1 copied names and planned too little for big events).
+        version=2,
         system=SYSTEM,
         input=PlanDraftInput,
         output=PlanDraft,
