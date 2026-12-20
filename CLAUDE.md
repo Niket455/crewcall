@@ -5,7 +5,8 @@ Rules and design notes for anyone (or any coding assistant) working on this code
 ## Project
 An operations app for event planners (e.g. a 3-day wedding). The planner breaks an event into
 functions and tasks, assigns them to team members, and tracks deadlines. FastAPI backend, Next.js web
-app, everything on free hosting plans. An AI layer and a mobile app are planned, not built.
+app, everything on free hosting plans. An AI layer is partly built (off on the live site until it
+has run on the real model); a mobile app is planned.
 
 Keep the requirements files, `web/package.json`, `README.md` and `docs/` up to date in the same commit
 as the code that needs them.

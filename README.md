@@ -100,14 +100,17 @@ macOS and Linux commands, sample data and tests: [docs/development.md](docs/deve
 | [docs/api.md](docs/api.md) | Endpoints, roles, reminders and the live-updates protocol |
 | [docs/web-app.md](docs/web-app.md) | Screens, sign-in and how the front end is put together |
 | [docs/development.md](docs/development.md) | Setup, repo layout, migrations and tests |
+| [docs/ai.md](docs/ai.md) | The AI layer: model wrapper, limits, background jobs, plan drafts, evals |
 | [docs/hosting.md](docs/hosting.md) | What the free plans shaped, the public demo, limits |
 | [docs/deploy.md](docs/deploy.md) | Putting it online, step by step |
 | [CLAUDE.md](CLAUDE.md) | Design rules and conventions |
 
 ## What's next
 
-- **AI help for planners (not built yet):** a first draft of the plan that the planner reviews before
-  anything is saved, a daily briefing, and adding a task from a sentence.
+- **AI help for planners.** Built, and switched off on the live site until it has run on the real model:
+  "Draft with AI" writes a first plan from a short description, which the planner reviews (tick and
+  rename) before anything is saved, with an eval suite that scores the model's drafts. Next: adding a
+  task from a sentence, and a daily briefing.
 - **A mobile app** with push notifications, on the same API.
 
 ## How it was built

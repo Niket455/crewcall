@@ -78,7 +78,7 @@ describe("MyTasks", () => {
     // "Who" is left out: every task here is mine.
     expect(screen.queryByText("You")).not.toBeInTheDocument();
 
-    const done = screen.getByText("Done · 1");
+    const done = await screen.findByText("Done · 1"); // done tasks load on their own
     expect(screen.getByText("Book the van")).not.toBeVisible();
     await userEvent.click(done);
     expect(screen.getByText("Book the van")).toBeVisible();
