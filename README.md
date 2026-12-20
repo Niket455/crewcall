@@ -46,6 +46,33 @@ flowchart LR
 | Web | Next.js 16, TypeScript, TanStack Query, Tailwind, shadcn/ui |
 | Quality | pytest against a real Postgres, Vitest, Playwright, ruff, ESLint, GitHub Actions |
 
+## Data model
+
+```mermaid
+erDiagram
+    workspaces ||--o{ teams : has
+    teams ||--o{ team_members : "role + status"
+    users ||--o{ team_members : joins
+    teams ||--o{ events : runs
+    events ||--o{ functions : "split into"
+    events ||--o{ tasks : contains
+    functions ||--o{ tasks : groups
+    users ||--o{ tasks : "assigned to"
+    tasks ||--o{ comments : has
+    tasks ||--o{ notifications : "reminds about"
+    users ||--o{ notifications : receives
+    teams ||--o{ activity_log : records
+    users ||--o{ refresh_tokens : "signs in with"
+    users ||--o{ jobs : "starts (AI)"
+    jobs ||--o{ ai_generations : produces
+```
+
+- `team_members` is unique per (team, person) and carries the role and whether the planner has let
+  them in. Every read and write is checked against it.
+- `notifications.dedupe_key` is unique. That is how a reminder is sent exactly once.
+- `tasks.assignee_id` is indexed for "My tasks", and `notifications` has a partial index on unread
+  rows for the bell count.
+
 ## Design choices worth a look
 
 - **Reminders are sent exactly once, even if the scan runs twice or misses a minute.** Each reminder has a
