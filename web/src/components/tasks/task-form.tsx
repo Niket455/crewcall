@@ -24,6 +24,8 @@ type Props = {
   task?: Task;
   /** A new task's part of the event (the board's filter), if one is picked. */
   defaultFunctionId?: string | null;
+  /** A one-day event's day ("YYYY-MM-DD"): picking a due time fills it in (`onlyEventDay`). */
+  onlyDay?: string | null;
   pending: boolean;
   error: string | null;
   onSubmit: (values: TaskInput) => void;
@@ -40,6 +42,7 @@ export function TaskForm({
   people,
   task,
   defaultFunctionId,
+  onlyDay,
   pending,
   error,
   onSubmit,
@@ -117,7 +120,10 @@ export function TaskForm({
           name="due_time"
           type="time"
           value={dueTime}
-          onChange={(e) => setDueTime(e.target.value)}
+          onChange={(e) => {
+            setDueTime(e.target.value);
+            if (onlyDay && e.target.value && !dueDate) setDueDate(onlyDay);
+          }}
         />
       </div>
       {dueIncomplete && (

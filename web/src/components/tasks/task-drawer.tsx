@@ -32,7 +32,7 @@ import {
   useDeleteTask,
   useUpdateTask,
 } from "@/lib/queries/tasks";
-import { changedFields, type FunctionFilter, sameDetails } from "@/lib/task-board";
+import { changedFields, type FunctionFilter, onlyEventDay, sameDetails } from "@/lib/task-board";
 import { assignableMembers, canChangeStatus, canManageTasks } from "@/lib/task-permissions";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/task-words";
 
@@ -138,6 +138,7 @@ function NewTask({
       functions={ctx.functions}
       people={assignableMembers(ctx.members)}
       defaultFunctionId={defaultFunctionId}
+      onlyDay={onlyEventDay(ctx.event)}
       pending={create.isPending}
       error={create.isError ? errorText(create.error) : null}
       onSubmit={(values) =>
@@ -189,6 +190,7 @@ function TaskView({
           functions={ctx.functions}
           people={assignableMembers(ctx.members)}
           task={editing}
+          onlyDay={onlyEventDay(event)}
           pending={update.isPending}
           error={update.isError ? errorText(update.error) : null}
           onSubmit={(values) => {

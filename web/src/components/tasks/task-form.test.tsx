@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -72,6 +72,32 @@ describe("TaskForm", () => {
         est_minutes: 60,
       }),
     );
+  });
+
+  it("on a one-day event, picking a time fills in the day; a name alone still saves", async () => {
+    const onSubmit = setup({ onlyDay: "2026-12-22" });
+    const date = screen.getByLabelText("Due date (optional)");
+    expect(date).toHaveValue(""); // nothing filled in up front
+    await userEvent.type(screen.getByLabelText("What needs doing?"), "Confirm the flowers");
+    fireEvent.change(screen.getByLabelText("Due time"), { target: { value: "15:00" } });
+    expect(date).toHaveValue("2026-12-22");
+    await userEvent.click(screen.getByRole("button", { name: "Add task" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ due_at: "2026-12-22T15:00" }),
+    );
+  });
+
+  it("never overwrites a date already picked, and leaves longer events alone", () => {
+    setup({ onlyDay: "2026-12-22" });
+    const date = screen.getByLabelText("Due date (optional)");
+    fireEvent.change(date, { target: { value: "2026-12-20" } }); // a prep task, two days before
+    fireEvent.change(screen.getByLabelText("Due time"), { target: { value: "11:00" } });
+    expect(date).toHaveValue("2026-12-20");
+    cleanup();
+
+    setup({ onlyDay: null });
+    fireEvent.change(screen.getByLabelText("Due time"), { target: { value: "11:00" } });
+    expect(screen.getByLabelText("Due date (optional)")).toHaveValue("");
   });
 
   it("fills in an existing task in the venue's time", () => {

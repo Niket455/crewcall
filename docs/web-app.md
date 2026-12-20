@@ -41,6 +41,9 @@ Done", "Today, 3:00 pm"), a word next to every colour, and helpers land straight
 - Each card has one big next-step button (Start / Done / Start again) and shows "Late" or
   "At risk" as a word plus colour. Status changes show at once and come with an **Undo** toast,
   not an "Are you sure?" dialog.
+- The task form needs only a name. A due date and a due time go together (both or neither). On a
+  one-day event, picking a time with no date fills in the event's day (`onlyEventDay`); the date
+  isn't filled in up front, so a name alone still saves and prep tasks can be due earlier.
 - Tap a card for the task drawer (`?task=<id>`, so Back closes it): status buttons incl. Stuck,
   details, planner editing (only changed fields are sent, so the history stays clean),
   comments, and a plain-words history ("Asha gave it to Ravi").

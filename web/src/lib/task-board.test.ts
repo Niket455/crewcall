@@ -8,6 +8,7 @@ import {
   groupByStatus,
   localDueValue,
   matchesStatus,
+  onlyEventDay,
 } from "./task-board";
 
 const tasks = [
@@ -44,6 +45,13 @@ describe("status grouping", () => {
     expect(ids(groups.in_progress)).toEqual(["b"]);
     expect(groups.blocked).toEqual([]);
     expect(ids(groups.done)).toEqual(["c"]);
+  });
+});
+
+describe("onlyEventDay", () => {
+  it("is the day of a one-day event, and nothing for a longer one", () => {
+    expect(onlyEventDay({ starts_on: "2026-12-22", ends_on: "2026-12-22" })).toBe("2026-12-22");
+    expect(onlyEventDay({ starts_on: "2026-12-22", ends_on: "2026-12-23" })).toBeNull();
   });
 });
 

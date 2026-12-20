@@ -49,6 +49,16 @@ export function dropStatus(
   return to && to !== task.status ? to : null;
 }
 
+/**
+ * The day of a one-day event ("YYYY-MM-DD"), else null. The task form fills it in when a due
+ * time is picked with no date: on such an event there's only one day it can be. Not filled in
+ * up front, because a date needs a time (a name alone must still save) and prep tasks are due
+ * on earlier days.
+ */
+export function onlyEventDay(event: { starts_on: string; ends_on: string }): string | null {
+  return event.starts_on === event.ends_on ? event.starts_on : null;
+}
+
 /** The venue-local "YYYY-MM-DDTHH:MM" a form shows for a stored UTC due time. */
 export function localDueValue(dueAt: string | null, timeZone: string): string | null {
   return dueAt ? `${localDate(dueAt, timeZone)}T${localTime(dueAt, timeZone)}` : null;

@@ -130,7 +130,9 @@ Then 8 mobile app (Expo). Later: RAG over past events, assignee suggestions, tas
     (`components/tasks/use-change-status.ts`). Drawer = shadcn Sheet at `?task=<id|new>`
     (pushState, so Back closes it; `src/lib/use-url-param.ts`): status buttons, details, planner
     edit/delete, comments, history (lazy). Edits PATCH only changed fields (`changedFields` in
-    `src/lib/task-board.ts`). Words in `src/lib/task-words.ts`, rules in `task-permissions.ts`.
+    `src/lib/task-board.ts`). Task form: due date + time both or neither; on a one-day event a
+    picked time fills in the day (`onlyEventDay`), never up front (a name alone must save).
+    Words in `src/lib/task-words.ts`, rules in `task-permissions.ts`.
     `PageShell wide` + `<Narrow>` give the board room.
   - "My tasks" is the first section of `/` (`components/tasks/my-tasks.tsx`),
     grouped Late / Today / Coming up / No due time / Done (folded), in each event's timezone
